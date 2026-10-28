@@ -26,8 +26,16 @@ L'avatar viene da **HUGS** (Apple, CVPR 2024), usato quasi così com'è. Il movi
   (senza, cuDNN non trova `libcuda.so` e il processo si blocca).
 - Ambiente conda **`hugs`**: Python 3.8, PyTorch 1.13.1 + CUDA 11.7, rasterizzatore Inria `diff-gaussian-rasterization`
   e `simple-knn`, compilati con `TORCH_CUDA_ARCH_LIST="8.6+PTX"` (CUDA 11.7 non conosce la serie 40).
-- Ambiente conda **`cv`**: da creare. Python e PyTorch recenti, gsplat, più avanti SAM 2. Qui va tutto il nostro codice.
-  I due ambienti comunicano tramite file `.npz`.
+- Ambiente conda **`cv`**: Python 3.10, PyTorch 2.4.1 + CUDA 12.4 (librerie CUDA dentro le wheel di pip, non usa la 11.7),
+  **gsplat 1.5.3 precompilato** (`pt24cu124`: le wheel precompilate si fermano a torch 2.4; contengono sm_86, che gira
+  sulla 4060 sm_89), imageio, matplotlib. Qui va tutto il nostro codice. I due ambienti comunicano tramite file `.npz`.
+  Per ricrearlo:
+  ```
+  conda create -n cv python=3.10 -y && conda activate cv
+  pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu124
+  pip install 'https://github.com/nerfstudio-project/gsplat/releases/download/v1.5.3/gsplat-1.5.3%2Bpt24cu124-cp310-cp310-linux_x86_64.whl' imageio matplotlib
+  ```
+  SAM 2 chiede `torch>=2.5.1`: installarlo con `--no-deps` (dipendenze a mano); se non va, ambiente separato solo per le maschere.
 
 ## Repository
 
@@ -74,16 +82,27 @@ Contenuto di ogni `.npz`:
 Conversione per gsplat: `viewmat = world_view_transform.T`; `fx = W / (2·tan(fovx/2))`, `fy = H / (2·tan(fovy/2))`
 (entrambe ~1100), `cx = W/2`, `cy = H/2`; sfondo bianco; `sh_degree=0` per confrontare con HUGS.
 
-## Compito attuale: tappa 2, seconda parte
+Da sapere sui dati esportati (verificato con gsplat):
+- **I quaternioni della persona non hanno norma 1** (min ~0,59, vengono dallo skinning) e il rasterizzatore di HUGS non li
+  normalizza (`forward.cu`, `computeCov3D`). gsplat invece normalizza: per riprodurre HUGS si calcola Σ = R·S²·Rᵀ con la
+  formula di Inria sul quaternione così com'è e la si passa con `covars=` (funzione `covariances` in `progetto/render_gsplat.py`).
+- Altri parametri per riprodurre Inria: `near_plane=0.2`, `eps2d=0.3`.
+- **La scena ha i coefficienti SH di grado 1-3 tutti a zero**: in pratica solo colore base anche se `sh_degree` vale 3.
+- Scala: la persona è alta ~14 unità → **1 unità ≈ 12 cm** (stima, da raffinare per gli errori in cm).
+- Persona a ~30 unità dalla telecamera, scena con mediana ~50. Tra f000 e f005 cambiano sia la telecamera sia la posizione
+  della persona (~27 unità).
 
-1. Creare l'ambiente `cv` con PyTorch recente e **gsplat** compatibili con la 4060 e con WSL.
-   Scegliere versioni che non richiedano di ricompilare con CUDA 11.7 (preferire wheel precompilate) e verificare prima di installare.
-2. Scrivere `progetto/render_gsplat.py`: legge un `.npz`, unisce persona e scena, disegna con gsplat dalla stessa telecamera,
-   salva l'immagine e calcola il PSNR rispetto a `hugs_render`.
-3. Disegnare anche solo la scena e solo la persona; restituire anche la **profondità** (servirà per il voto con visibilità).
-4. Bonus: confronto scena con grado 0 contro grado 3; persona nelle due pose (f000 e f005).
+## Rendering con gsplat (fatto)
 
-**Superato se:** immagine quasi identica a quella di HUGS (PSNR tra le due sopra ~35-40 dB), rendering separati e profondità funzionanti.
+`progetto/render_gsplat.py` (ambiente `cv`): `python progetto/render_gsplat.py export/lab_f000.npz export/lab_f005.npz --bonus`.
+Funzioni riusabili: `load_npz`, `render` (colore, profondità attesa, alpha), `covariances`, `psnr`.
+Immagini e profondità (`.npz` con `depth` e `alpha`) in `output/progetto/`.
+PSNR rispetto a HUGS: 59,96 dB (f000), 59,61 dB (f005); con quaternioni normalizzati 45,9 / 58,1 dB.
+gsplat 1.5.3 con `packed=True` rifiuta `backgrounds`: lo sfondo si compone a mano, `rgb + (1 − alpha)·bg`.
+
+## Compito attuale
+
+Da definire (tappa 2 completata). Candidato: SAM 2 e selezione 3D con voto semplice.
 
 ## Fuori programma, per ora
 

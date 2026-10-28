@@ -24,3 +24,12 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - File toccati: `.gitignore`, `scripts/export_utils.py`, `scripts/export_gaussians.py`.
 - Problemi e soluzioni: nessuno. Verificato che i valori escono già attivati; HUGS disegna tutto con il grado dei colori della persona (0).
 - Prossimo passo: ambiente `cv` con gsplat e `progetto/render_gsplat.py`.
+
+## 2026-10-28 · Ambiente cv e rendering con gsplat
+- Cosa: ambiente `cv` (Python 3.10, torch 2.4.1+cu124, gsplat 1.5.3 precompilato `pt24cu124`, imageio, matplotlib); `progetto/render_gsplat.py` (persona+scena, solo scena, solo persona, profondità, PSNR rispetto a HUGS).
+- Perché: verificare che il nostro renderer riproduca HUGS prima di costruirci sopra selezione e rimozione.
+- File toccati: `progetto/render_gsplat.py` (nuovo); immagini in `output/progetto/`.
+- Risultati: PSNR rispetto a HUGS 59,96 dB (f000), 59,61 dB (f005); ~80 ms a immagine.
+- Problemi e soluzioni: quaternioni della persona non di norma 1 e non normalizzati da Inria → Σ con la formula Inria passata a gsplat con `covars` (normalizzando: 45,9 dB); `near_plane=0.2` come Inria; `backgrounds` rifiutato con `packed=True` → sfondo composto a mano; wheel senza sm_89, gira il binario sm_86.
+- Osservazioni: scena con SH di grado 1-3 tutti a zero; persona alta ~14 unità → 1 unità ≈ 12 cm; tra f000 e f005 la persona si sposta di ~27 unità e la telecamera cambia.
+- Prossimo passo: SAM 2 (con `--no-deps` su torch 2.4.1) e selezione 3D con voto semplice.
