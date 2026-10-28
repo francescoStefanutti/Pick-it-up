@@ -9,3 +9,10 @@ tensorboard_3d
 screenshots
 *.pth
 *.zip
+data/
+output/
+export/
+*.pth
+*.npz
+*.mp4
+*.bak

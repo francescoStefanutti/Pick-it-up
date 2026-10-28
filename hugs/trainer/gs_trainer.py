@@ -209,7 +209,7 @@ class GaussianTrainer():
                 nframes=cfg.human.canon_nframes, device='cuda',
                 angle_limit=2*torch.pi,
             )
-            betas = self.human_gs.betas.detach() if hasattr(self.human_gs, 'betas') else self.train_dataset.betas[0]
+            betas = self.human_gs.betas.detach() if hasattr(self.human_gs, 'betas') else (self.train_dataset if hasattr(self, 'train_dataset') else self.val_dataset).cached_data[0]['betas']
             self.static_smpl_params = get_smpl_static_params(
                 betas=betas,
                 pose_type=self.cfg.human.canon_pose_type
@@ -601,7 +601,7 @@ class GaussianTrainer():
             angle_limit=torch.pi if is_train_progress else 2*torch.pi,
         )
         
-        betas = self.human_gs.betas.detach() if hasattr(self.human_gs, 'betas') else self.train_dataset.betas[0]
+        betas = self.human_gs.betas.detach() if hasattr(self.human_gs, 'betas') else (self.train_dataset if hasattr(self, 'train_dataset') else self.val_dataset).cached_data[0]['betas']
         
         static_smpl_params = get_smpl_static_params(
             betas=betas,
@@ -688,7 +688,7 @@ class GaussianTrainer():
         if self.human_gs:
             self.human_gs.eval()
         
-        betas = self.human_gs.betas.detach() if hasattr(self.human_gs, 'betas') else self.val_dataset.betas[0]
+        betas = self.human_gs.betas.detach() if hasattr(self.human_gs, 'betas') else self.val_dataset.cached_data[0]['betas']
         
         nframes = len(camera_params)
         
