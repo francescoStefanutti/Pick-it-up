@@ -33,3 +33,11 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Problemi e soluzioni: quaternioni della persona non di norma 1 e non normalizzati da Inria → Σ con la formula Inria passata a gsplat con `covars` (normalizzando: 45,9 dB); `near_plane=0.2` come Inria; `backgrounds` rifiutato con `packed=True` → sfondo composto a mano; wheel senza sm_89, gira il binario sm_86.
 - Osservazioni: scena con SH di grado 1-3 tutti a zero; persona alta ~14 unità → 1 unità ≈ 12 cm; tra f000 e f005 la persona si sposta di ~27 unità e la telecamera cambia.
 - Prossimo passo: SAM 2 (con `--no-deps` su torch 2.4.1) e selezione 3D con voto semplice.
+
+## 2026-11-04 · Pacchetto di dati per la selezione 3D
+- Cosa: `export_gaussians.py --fotogrammi` (hugs) esporta la scena una volta e telecamera, immagine e persona di 57 fotogrammi; `progetto/prepara_pacchetto.py` (cv) calcola profondità e opacità della persona con gsplat e crea `export/pacchetto_lab.zip` (212 MB) con `LEGGIMI.md`.
+- Perché: per i metodi di voto servono scena, telecamere, immagini vere e profondità di molti fotogrammi; sono dati, quindi si mandano a parte e non su GitHub.
+- File toccati: `scripts/export_utils.py`, `scripts/export_gaussians.py`, `progetto/render_gsplat.py` (`gaussians_from_npz`); nuovi `progetto/prepara_pacchetto.py`, `progetto/LEGGIMI_pacchetto.md`.
+- Problemi e soluzioni: f000/f005 sono i fotogrammi 2 e 27 del video, non 0 e 5 (HUGS valida sulla terza lista di `get_data_splits`), verificato con il PSNR sulle immagini vere; il dataset di HUGS dà solo i fotogrammi delle sue liste → `val_split` sostituita per un attimo.
+- Verifiche: immagini identiche agli originali; profondità del fotogramma 2 uguale a quella di f000 (a meno del float16); 99,5% dei centri della persona sui suoi pixel; contorni allineati alle immagini vere.
+- Prossimo passo: mandare lo zip; confermare l'oggetto di prova (proposta: cassa grigia vicino alle tende).

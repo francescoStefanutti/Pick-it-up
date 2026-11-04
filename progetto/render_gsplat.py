@@ -34,23 +34,26 @@ def camera_from_npz(d, device=DEV):
     return {'viewmat': viewmat.to(device), 'K': K.to(device), 'W': W, 'H': H}
 
 
+def gaussians_from_npz(d, prefix, device=DEV):
+    """Gaussiane 'human' o 'scene' di un .npz esportato, come dizionario di tensori."""
+    t = lambda k: torch.from_numpy(d[f'{prefix}_{k}']).float().to(device)
+    return {
+        'xyz': t('xyz'),
+        'scales': t('scales').abs(),    # la persona ha scale negative: contano solo al quadrato
+        'rotq': t('rotq'),              # wxyz; per la persona non hanno norma 1 (vedi covariances)
+        'opacity': t('opacity')[:, 0],
+        'shs': t('shs'),
+        'sh_degree': int(d[f'{prefix}_sh_degree']),
+    }
+
+
 def load_npz(path, device=DEV):
     """Legge un .npz esportato: gaussiane di persona e scena, telecamera, immagine di HUGS."""
     d = np.load(path)
-    t = lambda k: torch.from_numpy(d[k]).float().to(device)
-    gs = {}
-    for p in ['human', 'scene']:
-        gs[p] = {
-            'xyz': t(f'{p}_xyz'),
-            'scales': t(f'{p}_scales').abs(),   # la persona ha scale negative: contano solo al quadrato
-            'rotq': t(f'{p}_rotq'),             # wxyz; per la persona non hanno norma 1 (vedi covariances)
-            'opacity': t(f'{p}_opacity')[:, 0],
-            'shs': t(f'{p}_shs'),
-            'sh_degree': int(d[f'{p}_sh_degree']),
-        }
+    gs = {p: gaussians_from_npz(d, p, device) for p in ['human', 'scene']}
     cam = camera_from_npz(d, device)
     hugs = torch.from_numpy(d['hugs_render']).permute(1, 2, 0).to(device)   # (H,W,3)
-    return gs, cam, hugs, t('bg_color')
+    return gs, cam, hugs, torch.from_numpy(d['bg_color']).float().to(device)
 
 
 def covariances(scales, rotq, normalize=False):

@@ -1,4 +1,4 @@
-from export_utils import export_frame
+from export_utils import export_frame, export_scene, export_frames
 #
 # For licensing see accompanying LICENSE file.
 # Copyright (C) 2024 Apple Inc. All Rights Reserved.
@@ -32,7 +32,7 @@ def get_logger(cfg):
 
 
 @torch.no_grad()
-def main(cfg):
+def main(cfg, args):
     safe_state(seed=cfg.seed)
     
     get_logger(cfg)
@@ -69,7 +69,13 @@ def main(cfg):
     # get trainer
     trainer = GaussianTrainer(cfg)
  
-    export_frame(trainer, 0, "export/lab_f000.npz"); export_frame(trainer, 5, "export/lab_f005.npz")
+    seq = cfg.dataset.seq
+    if args.fotogrammi:
+        export_scene(trainer, f"export/{seq}_scena.npz")
+        export_frames(trainer, f"export/{seq}_fotogrammi", step=args.passo)
+    else:
+        # indici 0 e 5 della validazione di HUGS = fotogrammi 2 e 27 del video di lab
+        export_frame(trainer, 0, f"export/{seq}_f000.npz"); export_frame(trainer, 5, f"export/{seq}_f005.npz")
                 
     # run animation
     pass
@@ -82,7 +88,10 @@ def main(cfg):
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("-o", "--output_dir", default=None, help="path to the output directory")
-    
+    parser.add_argument("--fotogrammi", action="store_true",
+                        help="esporta la scena una volta e telecamera, immagine e persona di molti fotogrammi")
+    parser.add_argument("--passo", type=int, default=2, help="con --fotogrammi: un fotogramma ogni quanti")
+
     args, extras = parser.parse_known_args()
         
     cfg_file = args.output_dir + '/config_train.yaml'
@@ -95,6 +104,6 @@ if __name__=='__main__':
     if args.output_dir is not None:
         cfg.logdir = args.output_dir
         cfg.logdir_ckpt = args.output_dir
-    
-    main(cfg)
+
+    main(cfg, args)
             

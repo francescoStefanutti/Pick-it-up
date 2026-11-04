@@ -67,7 +67,10 @@ PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funziona
 
 `scripts/export_utils.py` + `scripts/export_gaussians.py` (copia di `evaluate.py` che chiama l'esportazione).
 Lancio: `conda activate hugs && python scripts/export_gaussians.py -o output/pretrained_models/lab`.
-Produce `export/lab_f000.npz` e `export/lab_f005.npz` (fotogrammi 0 e 5 della validazione).
+Produce `export/lab_f000.npz` e `export/lab_f005.npz`: indici 0 e 5 della validazione di HUGS, cioè
+**fotogrammi 2 e 27 del video** (`lab` ha 103 fotogrammi; HUGS valida su 2, 7, …, 47, la terza lista di `get_data_splits`).
+Con `--fotogrammi` (e `--passo 2`) produce invece `export/lab_scena.npz` e `export/lab_fotogrammi/NNNNN.npz`
+(vedi "Pacchetto per la selezione 3D").
 
 Contenuto di ogni `.npz`:
 - `human_*` e `scene_*`: `xyz` (N,3), `scales` (N,3), `rotq` (N,4, quaternioni wxyz), `opacity` (N,1), `shs` (N,16,3), `sh_degree`.
@@ -95,14 +98,28 @@ Da sapere sui dati esportati (verificato con gsplat):
 ## Rendering con gsplat (fatto)
 
 `progetto/render_gsplat.py` (ambiente `cv`): `python progetto/render_gsplat.py export/lab_f000.npz export/lab_f005.npz --bonus`.
-Funzioni riusabili: `load_npz`, `render` (colore, profondità attesa, alpha), `covariances`, `psnr`.
+Funzioni riusabili: `load_npz`, `gaussians_from_npz`, `camera_from_npz`, `render` (colore, profondità attesa, alpha),
+`covariances`, `psnr`.
 Immagini e profondità (`.npz` con `depth` e `alpha`) in `output/progetto/`.
 PSNR rispetto a HUGS: 59,96 dB (f000), 59,61 dB (f005); con quaternioni normalizzati 45,9 / 58,1 dB.
 gsplat 1.5.3 con `packed=True` rifiuta `backgrounds`: lo sfondo si compone a mano, `rgb + (1 − alpha)·bg`.
 
+## Pacchetto per la selezione 3D (fatto)
+
+Dati per i tre metodi di voto, da **mandare a parte** (Drive o simili), non su GitHub.
+1. `conda activate hugs && python scripts/export_gaussians.py -o output/pretrained_models/lab --fotogrammi`:
+   scena una volta (`lab_scena.npz`, 114 MB, solo colore base) e, per 57 fotogrammi (uno ogni 2 più i 10 di
+   validazione di HUGS), telecamera, immagine vera e persona nella posa del fotogramma (`lab_fotogrammi/`, 1,8 GB,
+   file intermedi). Il dataset di HUGS dà solo i fotogrammi delle sue liste: `_frame_data` sostituisce per un attimo `val_split`.
+2. `conda activate cv && python progetto/prepara_pacchetto.py`: profondità (persona + scena) e opacità della persona
+   con gsplat → `export/pacchetto_lab/` e `export/pacchetto_lab.zip` (212 MB). Contenuto e convenzioni in
+   `progetto/LEGGIMI_pacchetto.md` (copiato nel pacchetto come `LEGGIMI.md`).
+
+Oggetto di prova proposto: la cassa grigia vicino alle tende (vicina, grande, isolata; non si vede nei fotogrammi 18-36).
+
 ## Compito attuale
 
-Da definire (tappa 2 completata). Candidato: SAM 2 e selezione 3D con voto semplice.
+Da definire. Candidato: SAM 2 e selezione 3D con voto semplice.
 
 ## Fuori programma, per ora
 
