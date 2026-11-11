@@ -48,3 +48,11 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - File toccati: `~/.gitconfig` (`credential.helper` = gestore delle credenziali di Git per Windows), `CLAUDE.md`.
 - Problemi e soluzioni: nessuno; login dal browser una volta sola. Privato e non fork, perché il fork di un repository pubblico è per forza pubblico.
 - Prossimo passo: invitare la compagna di gruppo come collaboratrice; lei clona con `git clone --recursive`.
+
+## 2026-11-11 · Commit senza coautore, README e nuova struttura
+- Cosa: tolte le righe `Co-Authored-By: Claude` dai 4 commit già inviati (solo messaggi, codice identico) e invio forzato; nuovo `README.md` in inglese (quello di HUGS ora è `README_HUGS.md`); `progetto/` diventa un pacchetto con una sottocartella per fase.
+- Perché: il repository deve risultare solo del gruppo; un README che spieghi il progetto; con due persone che aggiungono codice serve una cartella per parte e funzioni condivise importabili.
+- File toccati: spostati `scripts/export_*.py` → `progetto/esportazione/`, `render_gsplat.py` → `progetto/comune/`, `prepara_pacchetto.py` e `LEGGIMI_pacchetto.md` → `progetto/dati/`; nuovi `__init__.py`, `README.md`; `CLAUDE.md`.
+- Problemi e soluzioni: `progetto` è sia ramo sia cartella → nei comandi git serve `--`. Si lancia tutto con `python -m` dalla cartella principale.
+- Verifiche: esportazione caricata nell'ambiente `hugs`; rendering ancora a 59,96 dB; pacchetto rigenerato con il LEGGIMI aggiornato.
+- Prossimo passo: invitare la compagna di gruppo e mandarle lo zip; poi selezione 3D.

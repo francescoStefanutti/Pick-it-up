@@ -1,7 +1,7 @@
 """Disegna con gsplat le gaussiane esportate da HUGS e le confronta con l'immagine di HUGS.
 
 Uso (ambiente cv, dalla cartella ml-hugs):
-    python progetto/render_gsplat.py export/lab_f000.npz export/lab_f005.npz --bonus
+    python -m progetto.comune.render_gsplat export/lab_f000.npz export/lab_f005.npz --bonus
 
 Per ogni .npz salva in output/progetto/: persona+scena, solo scena, solo persona,
 profondità (.npz con depth e alpha, più .png colorata) e differenza rispetto a HUGS.
@@ -125,7 +125,7 @@ def save_depth(path, depth, alpha):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('npz', nargs='+', help='file esportati da scripts/export_gaussians.py')
+    ap.add_argument('npz', nargs='+', help='file esportati da progetto/esportazione/export_gaussians.py')
     ap.add_argument('--out', default='output/progetto')
     ap.add_argument('--bonus', action='store_true',
                     help='scena con grado 0 e 3, quaternioni normalizzati, persona nelle varie pose')

@@ -1,6 +1,6 @@
 # Pacchetto di dati di `lab` per la selezione 3D
 
-Preparato con `scripts/export_gaussians.py --fotogrammi` (ambiente `hugs`) e `progetto/prepara_pacchetto.py`
+Preparato con `progetto/esportazione/export_gaussians.py --fotogrammi` (ambiente `hugs`) e `progetto/dati/prepara_pacchetto.py`
 (ambiente `cv`). **Non va su GitHub**: contiene dati derivati da NeuMan e dai modelli di HUGS.
 
 ## Contenuto
@@ -38,4 +38,4 @@ Preparato con `scripts/export_gaussians.py --fotogrammi` (ambiente `hugs`) e `pr
   pixel (la tolleranza va scelta: `depth` è una media pesata, non la superficie esatta).
 - **Fotogrammi**: uno ogni 2 più i 10 di validazione di HUGS (2, 7, …, 47), 57 in tutto. Consiglio: votare con
   gli altri e tenere i 10 `val` da parte per misurare l'IoU della selezione su viste non usate.
-- **Ridisegnare**: `progetto/render_gsplat.py` sul GitHub (`gaussians_from_npz`, `camera_from_npz`, `render`).
+- **Ridisegnare**: `progetto/comune/render_gsplat.py` sul GitHub (`gaussians_from_npz`, `camera_from_npz`, `render`).

@@ -1,14 +1,14 @@
 """Prepara il pacchetto di dati per la selezione 3D (da mandare a parte: non va su GitHub).
 
 Uso (ambiente cv, dalla cartella ml-hugs, dopo
-`python scripts/export_gaussians.py -o output/pretrained_models/lab --fotogrammi` nell'ambiente hugs):
-    python progetto/prepara_pacchetto.py
+`python -m progetto.esportazione.export_gaussians -o output/pretrained_models/lab --fotogrammi` nell'ambiente hugs):
+    python -m progetto.dati.prepara_pacchetto
 
 Legge export/lab_scena.npz e export/lab_fotogrammi/*.npz e scrive export/pacchetto_lab/ più lo .zip:
     scena.npz              gaussiane della scena
     fotogrammi/NNNNN.npz   telecamera, profondità e opacità (persona + scena), opacità della sola persona
     immagini/NNNNN.png     immagine vera del fotogramma
-    LEGGIMI.md             contenuto e convenzioni (copia di progetto/LEGGIMI_pacchetto.md)
+    LEGGIMI.md             contenuto e convenzioni (copia di progetto/dati/LEGGIMI_pacchetto.md)
 """
 import argparse
 import shutil
@@ -18,7 +18,7 @@ import imageio.v2 as imageio
 import numpy as np
 import torch
 
-from render_gsplat import DEV, camera_from_npz, gaussians_from_npz, render
+from progetto.comune.render_gsplat import DEV, camera_from_npz, gaussians_from_npz, render
 
 
 def main():

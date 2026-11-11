@@ -44,10 +44,17 @@ L'avatar viene da **HUGS** (Apple, CVPR 2024), usato quasi così com'è. Il movi
   (ramo predefinito `progetto`, c'è anche `main` di Apple); `upstream` = Apple.
   Per clonare: `git clone --recursive <indirizzo>` (scarica anche i submodule del rasterizzatore).
   Login da WSL con il gestore delle credenziali di Git per Windows (`credential.helper` in `~/.gitconfig`).
-- Lavoriamo sul ramo **`progetto`**.
+- Lavoriamo sul ramo **`progetto`** (attenzione: c'è anche la cartella `progetto/`, nei comandi git usare `--` se serve).
 - `data/`, `output/`, `export/`, `*.pth`, `*.npz`, `*.mp4`, `*.bak` sono in `.gitignore`.
   **Mai committare** dati, modelli o file di SMPL e AMASS: le loro licenze vietano la ridistribuzione.
-- Il nostro codice nuovo va in una cartella separata **`progetto/`** (gli script di esportazione già fatti sono in `scripts/`).
+- **Nei commit e nelle PR niente righe `Co-Authored-By` o altre attribuzioni a Claude**: il repository deve risultare
+  solo del gruppo.
+- `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Il resto (note, commenti) in italiano.
+- Il nostro codice è il pacchetto Python **`progetto/`**, una sottocartella per fase (ognuna ha un `__init__.py` che dice
+  a cosa serve): `comune/` (funzioni condivise), `esportazione/` (ambiente `hugs`), `dati/`, `selezione/`,
+  `localizzazione/`, `rimozione/`, `valutazione/`, `avatar/`. Il codice di HUGS (`hugs/`, `scripts/`, ...) resta com'è.
+- Tutto si lancia **dalla cartella principale con `python -m`** (es. `python -m progetto.dati.prepara_pacchetto`);
+  import tra cartelle: `from progetto.comune.render_gsplat import render`.
 
 ## Dati presenti
 
@@ -69,8 +76,8 @@ PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funziona
 
 ## Esportazione delle gaussiane (fatta)
 
-`scripts/export_utils.py` + `scripts/export_gaussians.py` (copia di `evaluate.py` che chiama l'esportazione).
-Lancio: `conda activate hugs && python scripts/export_gaussians.py -o output/pretrained_models/lab`.
+`progetto/esportazione/export_utils.py` + `progetto/esportazione/export_gaussians.py` (copia di `evaluate.py` che chiama l'esportazione).
+Lancio: `conda activate hugs && python -m progetto.esportazione.export_gaussians -o output/pretrained_models/lab`.
 Produce `export/lab_f000.npz` e `export/lab_f005.npz`: indici 0 e 5 della validazione di HUGS, cioè
 **fotogrammi 2 e 27 del video** (`lab` ha 103 fotogrammi; HUGS valida su 2, 7, …, 47, la terza lista di `get_data_splits`).
 Con `--fotogrammi` (e `--passo 2`) produce invece `export/lab_scena.npz` e `export/lab_fotogrammi/NNNNN.npz`
@@ -92,7 +99,7 @@ Conversione per gsplat: `viewmat = world_view_transform.T`; `fx = W / (2·tan(fo
 Da sapere sui dati esportati (verificato con gsplat):
 - **I quaternioni della persona non hanno norma 1** (min ~0,59, vengono dallo skinning) e il rasterizzatore di HUGS non li
   normalizza (`forward.cu`, `computeCov3D`). gsplat invece normalizza: per riprodurre HUGS si calcola Σ = R·S²·Rᵀ con la
-  formula di Inria sul quaternione così com'è e la si passa con `covars=` (funzione `covariances` in `progetto/render_gsplat.py`).
+  formula di Inria sul quaternione così com'è e la si passa con `covars=` (funzione `covariances` in `progetto/comune/render_gsplat.py`).
 - Altri parametri per riprodurre Inria: `near_plane=0.2`, `eps2d=0.3`.
 - **La scena ha i coefficienti SH di grado 1-3 tutti a zero**: in pratica solo colore base anche se `sh_degree` vale 3.
 - Scala: la persona è alta ~14 unità → **1 unità ≈ 12 cm** (stima, da raffinare per gli errori in cm).
@@ -101,7 +108,7 @@ Da sapere sui dati esportati (verificato con gsplat):
 
 ## Rendering con gsplat (fatto)
 
-`progetto/render_gsplat.py` (ambiente `cv`): `python progetto/render_gsplat.py export/lab_f000.npz export/lab_f005.npz --bonus`.
+`progetto/comune/render_gsplat.py` (ambiente `cv`): `python -m progetto.comune.render_gsplat export/lab_f000.npz export/lab_f005.npz --bonus`.
 Funzioni riusabili: `load_npz`, `gaussians_from_npz`, `camera_from_npz`, `render` (colore, profondità attesa, alpha),
 `covariances`, `psnr`.
 Immagini e profondità (`.npz` con `depth` e `alpha`) in `output/progetto/`.
@@ -111,13 +118,13 @@ gsplat 1.5.3 con `packed=True` rifiuta `backgrounds`: lo sfondo si compone a man
 ## Pacchetto per la selezione 3D (fatto)
 
 Dati per i tre metodi di voto, da **mandare a parte** (Drive o simili), non su GitHub.
-1. `conda activate hugs && python scripts/export_gaussians.py -o output/pretrained_models/lab --fotogrammi`:
+1. `conda activate hugs && python -m progetto.esportazione.export_gaussians -o output/pretrained_models/lab --fotogrammi`:
    scena una volta (`lab_scena.npz`, 114 MB, solo colore base) e, per 57 fotogrammi (uno ogni 2 più i 10 di
    validazione di HUGS), telecamera, immagine vera e persona nella posa del fotogramma (`lab_fotogrammi/`, 1,8 GB,
    file intermedi). Il dataset di HUGS dà solo i fotogrammi delle sue liste: `_frame_data` sostituisce per un attimo `val_split`.
-2. `conda activate cv && python progetto/prepara_pacchetto.py`: profondità (persona + scena) e opacità della persona
+2. `conda activate cv && python -m progetto.dati.prepara_pacchetto`: profondità (persona + scena) e opacità della persona
    con gsplat → `export/pacchetto_lab/` e `export/pacchetto_lab.zip` (212 MB). Contenuto e convenzioni in
-   `progetto/LEGGIMI_pacchetto.md` (copiato nel pacchetto come `LEGGIMI.md`).
+   `progetto/dati/LEGGIMI_pacchetto.md` (copiato nel pacchetto come `LEGGIMI.md`).
 
 Oggetto di prova proposto: la cassa grigia vicino alle tende (vicina, grande, isolata; non si vede nei fotogrammi 18-36).
 
