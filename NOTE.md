@@ -41,3 +41,10 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Problemi e soluzioni: f000/f005 sono i fotogrammi 2 e 27 del video, non 0 e 5 (HUGS valida sulla terza lista di `get_data_splits`), verificato con il PSNR sulle immagini vere; il dataset di HUGS dà solo i fotogrammi delle sue liste → `val_split` sostituita per un attimo.
 - Verifiche: immagini identiche agli originali; profondità del fotogramma 2 uguale a quella di f000 (a meno del float16); 99,5% dei centri della persona sui suoi pixel; contorni allineati alle immagini vere.
 - Prossimo passo: mandare lo zip; confermare l'oggetto di prova (proposta: cassa grigia vicino alle tende).
+
+## 2026-11-11 · Repository GitHub
+- Cosa: repository privato `francescoStefanutti/gaussian-splatting-hugs`; `origin` punta lì, Apple è diventato `upstream`; inviati `progetto` (ramo predefinito) e `main`.
+- Perché: condividere il codice nel gruppo. I dati restano fuori (licenze e dimensioni) e si passano a parte.
+- File toccati: `~/.gitconfig` (`credential.helper` = gestore delle credenziali di Git per Windows), `CLAUDE.md`.
+- Problemi e soluzioni: nessuno; login dal browser una volta sola. Privato e non fork, perché il fork di un repository pubblico è per forza pubblico.
+- Prossimo passo: invitare la compagna di gruppo come collaboratrice; lei clona con `git clone --recursive`.

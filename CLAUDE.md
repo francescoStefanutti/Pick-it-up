@@ -39,7 +39,11 @@ L'avatar viene da **HUGS** (Apple, CVPR 2024), usato quasi così com'è. Il movi
 
 ## Repository
 
-- Cartella: `~/ml-hugs`, clone di `apple/ml-hugs`. Remote `origin` = Apple (diventerà `upstream` quando aggiungiamo il nostro GitHub).
+- Cartella: `~/ml-hugs`, clone di `apple/ml-hugs`.
+- Remote `origin` = nostro repository **privato** `https://github.com/francescoStefanutti/gaussian-splatting-hugs`
+  (ramo predefinito `progetto`, c'è anche `main` di Apple); `upstream` = Apple.
+  Per clonare: `git clone --recursive <indirizzo>` (scarica anche i submodule del rasterizzatore).
+  Login da WSL con il gestore delle credenziali di Git per Windows (`credential.helper` in `~/.gitconfig`).
 - Lavoriamo sul ramo **`progetto`**.
 - `data/`, `output/`, `export/`, `*.pth`, `*.npz`, `*.mp4`, `*.bak` sono in `.gitignore`.
   **Mai committare** dati, modelli o file di SMPL e AMASS: le loro licenze vietano la ridistribuzione.
