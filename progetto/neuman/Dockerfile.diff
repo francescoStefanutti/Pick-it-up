@@ -1,0 +1,42 @@
+1c1
+< FROM nvidia/cuda:10.2-cudnn7-devel-ubuntu18.04
+---
+> FROM nvcr.io/nvidia/cuda:10.2-cudnn7-devel-ubuntu18.04
+8,9c8,9
+< RUN rm /etc/apt/sources.list.d/cuda.list
+< RUN rm /etc/apt/sources.list.d/nvidia-ml.list
+---
+> RUN rm -f /etc/apt/sources.list.d/cuda.list
+> RUN rm -f /etc/apt/sources.list.d/nvidia-ml.list
+61a62
+> ENV CONDA_ALWAYS_YES=true
+63c64
+< RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-py38_4.11.0-Linux-x86_64.sh -O ~/miniconda.sh && \
+---
+> RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-py38_23.11.0-2-Linux-x86_64.sh -O ~/miniconda.sh && \
+66c67
+<     /opt/conda/bin/conda clean -tipsy && \
+---
+>     /opt/conda/bin/conda clean -a -y && \
+115c116
+<     python -m pip install -e detectron2 && \
+---
+>     conda install "mkl<2024.1" && python -m pip install -e detectron2 && \
+122c123
+<     conda install pytorch==1.8.0 torchvision==0.9.0 cudatoolkit=10.2 -c pytorch && \
+---
+>     conda install pytorch==1.8.0 torchvision==0.9.0 cudatoolkit=10.2 "mkl<2024.1" -c pytorch && \
+128c129
+<     mim install mmdet
+---
+>     pip install mmdet==2.25.0
+134c135
+<     conda install pytorch==1.8.0 torchvision==0.9.0 cudatoolkit=10.2 -c pytorch && \
+---
+>     conda install pytorch==1.8.0 torchvision==0.9.0 cudatoolkit=10.2 "mkl<2024.1" -c pytorch && \
+138,139c139,140
+<     conda install -c conda-forge igl && \
+<     pip install opencv-python joblib open3d imageio tensorboardX chumpy lpips scikit-image ipython matplotlib
+---
+>     conda install -c conda-forge igl
+> RUN . /root/.bashrc && conda activate neuman_env && pip install opencv-python joblib open3d imageio tensorboardX chumpy lpips scikit-image ipython matplotlib
