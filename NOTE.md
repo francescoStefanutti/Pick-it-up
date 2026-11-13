@@ -63,3 +63,12 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - File toccati: `CLAUDE.md`, `NOTE.md`; aggiunto `progetto/localizzazione/COMPITO.md`.
 - Problemi e soluzioni: nessuno. `--fotogrammi` è ancora citato in `README.md`, nella docstring di `prepara_pacchetto.py` e in `LEGGIMI_pacchetto.md`.
 - Prossimo passo: passo 1 di `COMPITO.md`, selezione provvisoria a scatola.
+
+## 2026-11-13 · Selezione provvisoria a scatola (localizzazione, passo 1)
+- Cosa: `progetto/localizzazione/selezione_scatola.py`: clic sulla foto (o `--pixel`), profondità della sola scena (mediana 5×5 attorno al clic), retroproiezione `X = Rᵀ(z·K⁻¹[u, v, 1] − t)`, cubo allineato agli assi del mondo, maschera in `export/lab_selezione_scatola.npy`, immagine di controllo da due telecamere in `output/progetto/localizzazione/`.
+- Perché: la localizzazione ha bisogno di un oggetto selezionato prima che la selezione di Ludovica lavori sulle gaussiane.
+- File toccati: `progetto/localizzazione/selezione_scatola.py` (nuovo).
+- Problemi e soluzioni: il punto cliccato sta sulla faccia davanti dell'oggetto, quindi un cubo centrato lì sarebbe per metà nell'aria → centro spostato di mezzo lato dietro la superficie lungo il raggio (`--side 5`, `--shift 1`, entrambi parametri).
+- Risultati: cassa grigia, fotogramma 0, pixel (1000, 550): profondità 27,1, errore di riproiezione 0 px, 4302 gaussiane (2423 con opacità > 0,5). Prende anche pezzi di tenda, del rotolo sul pavimento e del pavimento: li toglierà la pulizia del passo 2.
+- Osservazione: in `lab` la telecamera quasi solo ruota (centri entro ~13×11 unità, ~1,5 m): la cassa si vede al massimo da 8° di differenza (fotogramma 58) e il suo retro mai. La profondità degli oggetti è poco vincolata: conta per i voti di Ludovica e per le dimensioni al passo 2.
+- Prossimo passo: passo 2, `progetto/localizzazione/localizza.py`.
