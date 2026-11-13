@@ -17,7 +17,9 @@ Il cuore valutato dal professore è la parte di **visione**:
 L'avatar viene da **HUGS** (Apple, CVPR 2024), usato quasi così com'è. Il movimento del braccio (IK) e il trasporto dell'oggetto
 (μ → Rμ + t, Σ → RΣRᵀ, trasformazione relativa al momento del contatto, solo colore base) sono parti piccole.
 
-## Ambiente
+## Ambiente (computer di Francesco)
+
+Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 
 - Windows con **WSL2, distribuzione `Ubuntu-22.04`** (c'è anche un `Ubuntu` 24.04 da NON usare per HUGS).
 - GPU: **NVIDIA RTX 4060 Laptop, 8 GB**. Driver Windows recente (supporta CUDA 13).
@@ -35,7 +37,8 @@ L'avatar viene da **HUGS** (Apple, CVPR 2024), usato quasi così com'è. Il movi
   pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu124
   pip install 'https://github.com/nerfstudio-project/gsplat/releases/download/v1.5.3/gsplat-1.5.3%2Bpt24cu124-cp310-cp310-linux_x86_64.whl' imageio matplotlib
   ```
-  SAM 2 chiede `torch>=2.5.1`: installarlo con `--no-deps` (dipendenze a mano); se non va, ambiente separato solo per le maschere.
+  SAM 2 per ora gira sul Mac di Ludovica (`maschere.py`). Se servisse qui: chiede `torch>=2.5.1`, quindi
+  installarlo con `--no-deps` (dipendenze a mano) o in un ambiente separato solo per le maschere.
 
 ## Repository
 
@@ -44,17 +47,30 @@ L'avatar viene da **HUGS** (Apple, CVPR 2024), usato quasi così com'è. Il movi
   (ramo predefinito `progetto`, c'è anche `main` di Apple); `upstream` = Apple.
   Per clonare: `git clone --recursive <indirizzo>` (scarica anche i submodule del rasterizzatore).
   Login da WSL con il gestore delle credenziali di Git per Windows (`credential.helper` in `~/.gitconfig`).
-- Lavoriamo sul ramo **`progetto`** (attenzione: c'è anche la cartella `progetto/`, nei comandi git usare `--` se serve).
+- Ramo comune **`progetto`**; ognuno lavora sui propri branch e li unisce con una Pull Request (vedi "Divisione del
+  lavoro e branch"). Attenzione: c'è anche la cartella `progetto/`, nei comandi git usare `--` se serve.
 - `data/`, `output/`, `export/`, `*.pth`, `*.npz`, `*.mp4`, `*.bak` sono in `.gitignore`.
   **Mai committare** dati, modelli o file di SMPL e AMASS: le loro licenze vietano la ridistribuzione.
 - **Nei commit e nelle PR niente righe `Co-Authored-By` o altre attribuzioni a Claude**: il repository deve risultare
   solo del gruppo.
-- `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Il resto (note, commenti) in italiano.
+- `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Commenti del codice in inglese
+  (come in `comune/` ed `esportazione/` dal commit "added comments"); note (`CLAUDE.md`, `NOTE.md`, `COMPITO.md`) in italiano.
 - Il nostro codice è il pacchetto Python **`progetto/`**, una sottocartella per fase (ognuna ha un `__init__.py` che dice
   a cosa serve): `comune/` (funzioni condivise), `esportazione/` (ambiente `hugs`), `dati/`, `selezione/`,
-  `localizzazione/`, `rimozione/`, `valutazione/`, `avatar/`. Il codice di HUGS (`hugs/`, `scripts/`, ...) resta com'è.
+  `localizzazione/`, `rimozione/`, `valutazione/`, `avatar/`, più `neuman/` (Dockerfile del preprocessing). Il codice di HUGS (`hugs/`, `scripts/`, ...) resta com'è.
 - Tutto si lancia **dalla cartella principale con `python -m`** (es. `python -m progetto.dati.prepara_pacchetto`);
-  import tra cartelle: `from progetto.comune.render_gsplat import render`.
+  import tra cartelle: `from progetto.comune.render_gsplat import render`. Gli script di Ludovica per ora no (vedi sotto).
+
+## Divisione del lavoro e branch
+
+- **Ludovica** (la compagna): selezione 3D. Branch `ludovica-selezione`, cartella `progetto/selezione/`.
+  Copia di sola lettura del suo branch in `~/ml-hugs-ludovica` (git worktree): non modificarla.
+- **Francesco** (questo computer): localizzazione, poi rimozione e riempimento, poi IK e trasporto.
+  Un branch per argomento (`localizzazione`, poi `rimozione`, `trasporto`), creato da `progetto`,
+  unito in `progetto` con una Pull Request.
+- **Contratto tra selezione e il resto:** la selezione produce un array booleano `.npy` lungo quanto
+  le gaussiane del file di scena (`export/lab_scena.npz`), nello stesso ordine. Finché la sua selezione
+  non lavora sulle gaussiane, usiamo una selezione provvisoria a scatola.
 
 ## Dati presenti
 
@@ -80,7 +96,7 @@ PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funziona
 Lancio: `conda activate hugs && python -m progetto.esportazione.export_gaussians -o output/pretrained_models/lab`.
 Produce `export/lab_f000.npz` e `export/lab_f005.npz`: indici 0 e 5 della validazione di HUGS, cioè
 **fotogrammi 2 e 27 del video** (`lab` ha 103 fotogrammi; HUGS valida su 2, 7, …, 47, la terza lista di `get_data_splits`).
-Con `--fotogrammi` (e `--passo 2`) produce invece `export/lab_scena.npz` e `export/lab_fotogrammi/NNNNN.npz`
+Con `--frames` (e `--step 2`; prima si chiamavano `--fotogrammi` e `--passo`) produce invece `export/lab_scena.npz` e `export/lab_fotogrammi/NNNNN.npz`
 (vedi "Pacchetto per la selezione 3D").
 
 Contenuto di ogni `.npz`:
@@ -118,7 +134,7 @@ gsplat 1.5.3 con `packed=True` rifiuta `backgrounds`: lo sfondo si compone a man
 ## Pacchetto per la selezione 3D (fatto)
 
 Dati per i tre metodi di voto, da **mandare a parte** (Drive o simili), non su GitHub.
-1. `conda activate hugs && python -m progetto.esportazione.export_gaussians -o output/pretrained_models/lab --fotogrammi`:
+1. `conda activate hugs && python -m progetto.esportazione.export_gaussians -o output/pretrained_models/lab --frames`:
    scena una volta (`lab_scena.npz`, 114 MB, solo colore base) e, per 57 fotogrammi (uno ogni 2 più i 10 di
    validazione di HUGS), telecamera, immagine vera e persona nella posa del fotogramma (`lab_fotogrammi/`, 1,8 GB,
    file intermedi). Il dataset di HUGS dà solo i fotogrammi delle sue liste: `_frame_data` sostituisce per un attimo `val_split`.
@@ -128,14 +144,44 @@ Dati per i tre metodi di voto, da **mandare a parte** (Drive o simili), non su G
 
 Oggetto di prova proposto: la cassa grigia vicino alle tende (vicina, grande, isolata; non si vede nei fotogrammi 18-36).
 
+## Lavoro di Ludovica (branch `ludovica-selezione`, stato al 13 novembre)
+
+Prototipo della selezione sulla scena `counter` di Mip-NeRF 360, sui **punti sparsi di COLMAP**
+(non ancora sulle gaussiane). Script lanciati dalla loro cartella, percorsi scritti nel codice, sviluppati
+su Mac (`device="mps"` per SAM 2).
+
+| Script | Cosa fa | Uscita |
+|---|---|---|
+| `converti.py` | modello COLMAP da binario a testo (pycolmap) | `counter/sparse_txt/` |
+| `colmap_io.py` | legge telecamere e punti di COLMAP; `load_views` dà per ogni foto una `Camera` con `proj(p)` → (x, y, w), P = K[R \| t], K riscalata a `images_4` | lista di viste |
+| `proiezione_veloce.py` | pixel (u, v) di ogni punto e `seen` (davanti alla telecamera e dentro l'immagine; non controlla le occlusioni) | u, v, seen |
+| `maschere.py` | un clic sulla prima foto, SAM 2.1 tiny propaga la maschera a una foto ogni 3 | `counter/masks/<nome foto>.png` |
+| `voto.py` | voto semplice: scelto se cade nella maschera in ≥ 50% delle viste che lo inquadrano, e almeno 5 | `counter/scelti.npy` |
+| `voto_visibilita.py` | voto con visibilità: z-buffer fatto con i punti a celle 4×4 pixel, vota solo se profondità < 1,05 × minimo della cella | `counter/scelti.npy` (sovrascrive) |
+| `localizzazione.py` | pulizia con la mediana (distanza > 3 × mediana), centro = media, asse = autovettore più grande, disegno su 3 foto | solo stampe e grafici |
+| `prova_proiezione.py` | controllo visivo della proiezione | solo grafico |
+
+Note:
+- In `voto.py` mancano `visibili = np.zeros(...)` e `dentro = np.zeros(...)` prima del ciclo (bug).
+- Prossimi passi suoi: voto sui centri delle gaussiane, profondità da `render([scena])` di gsplat
+  per il voto con visibilità, poi voto pesato (FlashSplat, trucco del gradiente).
+- Per usare le sue funzioni sui nostri export: `camera_from_colmap(K, viewmat[:3, :3], viewmat[:3, 3])`,
+  con K e `viewmat` da `camera_from_npz`, dà una `Camera` compatibile.
+- La localizzazione la porta avanti Francesco, partendo dalle idee del suo `localizzazione.py`.
+
 ## Compito attuale
 
-Da definire. Candidato: SAM 2 e selezione 3D con voto semplice.
+Vedi `progetto/localizzazione/COMPITO.md`.
 
 ## Fuori programma, per ora
 
-- Il preprocessing dei video di NeuMan (Docker) è su CUDA 10.2 e **non gira sulla 4060**. Non tentare di aggiornarlo
-  se non viene chiesto esplicitamente: stiamo cercando una GPU più vecchia (RTX 20xx, GTX 10xx, T4, V100).
+- Preprocessing dei video di NeuMan (Docker, CUDA 10.2): in `progetto/neuman/` c'è un `Dockerfile` corretto
+  (commit 673867c; differenze dall'originale in `Dockerfile.diff`: immagine da `nvcr.io`, conda 23.11, `mkl<2024.1`,
+  `mmdet==2.25.0`). L'immagine si costruisce (13,1 GB compressa, ~49 GB su disco) ed è verificata senza GPU:
+  i tre ambienti (ROMP, open-mmlab, neuman_env) importano le librerie principali e COLMAP 3.7 risponde.
+  **Il preprocessing non gira sulla 4060** (CUDA 10.2 non supporta le serie 30/40): va lanciato su una GPU più vecchia,
+  una T4 su Google Cloud (quota approvata, europe-west4), ricostruendo lì l'immagine con questo Dockerfile.
+  Non ancora provato sulla T4. Non modificarlo se non viene chiesto esplicitamente.
 - Addestramento di HUGS da zero su `lab`: da lanciare con `train.anim_interval=100000` per non rifare l'animazione ogni 1000 passi.
 
 ## Regole di lavoro

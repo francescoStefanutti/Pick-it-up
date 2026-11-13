@@ -56,3 +56,10 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Problemi e soluzioni: `progetto` è sia ramo sia cartella → nei comandi git serve `--`. Si lancia tutto con `python -m` dalla cartella principale.
 - Verifiche: esportazione caricata nell'ambiente `hugs`; rendering ancora a 59,96 dB; pacchetto rigenerato con il LEGGIMI aggiornato.
 - Prossimo passo: invitare la compagna di gruppo e mandarle lo zip; poi selezione 3D.
+
+## 2026-11-13 · CLAUDE.md con la divisione del lavoro
+- Cosa: aggiunte a `CLAUDE.md` le sezioni "Divisione del lavoro e branch" e "Lavoro di Ludovica"; "Compito attuale" ora rimanda a `progetto/localizzazione/COMPITO.md`; corrette le parti superate (branch per argomento con PR, commenti del codice in inglese, opzioni `--frames`/`--step`, Dockerfile di NeuMan, Mac di Ludovica).
+- Perché: con due persone su branch diversi il contesto comune deve dire chi fa cosa e qual è il contratto tra la selezione e il resto.
+- File toccati: `CLAUDE.md`, `NOTE.md`; aggiunto `progetto/localizzazione/COMPITO.md`.
+- Problemi e soluzioni: nessuno. `--fotogrammi` è ancora citato in `README.md`, nella docstring di `prepara_pacchetto.py` e in `LEGGIMI_pacchetto.md`.
+- Prossimo passo: passo 1 di `COMPITO.md`, selezione provvisoria a scatola.
