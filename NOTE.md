@@ -72,3 +72,11 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Risultati: cassa grigia, fotogramma 0, pixel (1000, 550): profondità 27,1, errore di riproiezione 0 px, 4302 gaussiane (2423 con opacità > 0,5). Prende anche pezzi di tenda, del rotolo sul pavimento e del pavimento: li toglierà la pulizia del passo 2.
 - Osservazione: in `lab` la telecamera quasi solo ruota (centri entro ~13×11 unità, ~1,5 m): la cassa si vede al massimo da 8° di differenza (fotogramma 58) e il suo retro mai. La profondità degli oggetti è poco vincolata: conta per i voti di Ludovica e per le dimensioni al passo 2.
 - Prossimo passo: passo 2, `progetto/localizzazione/localizza.py`.
+
+## 2026-11-14 · Localizzazione sulle gaussiane
+- Cosa: `progetto/localizzazione/localizza.py`, versione lineare scritta da Francesco. Pulizia (opacità ≥ 0,1, poi distanza dalla mediana come Ludovica); piano d'appoggio con RANSAC ("su" iniziale dalle telecamere, solo piani entro 30°) e via le gaussiane sul tavolo; centro e covarianza pesati con l'opacità, con Σᵢ; assi dritti (verticale = normale del tavolo, orizzontali con la PCA sul piano); dimensioni con i percentili 2–98; punto di presa sul lato verso la persona. Salva `export/lab_localizzazione.npz` e un'immagine di controllo.
+- Perché: la localizzazione del prototipo di Ludovica portata dai punti di COLMAP alle gaussiane. Con la PCA 3D gli assi si inclinavano verso gli scarti della selezione a cubo (rotolo, tenda).
+- File toccati: `progetto/localizzazione/localizza.py` (nuovo).
+- Risultati (cassa grigia, selezione a cubo): 2914 gaussiane dopo la pulizia; tavolo a 9,2° dal "su" delle telecamere; scatola 63 × 55 × 61 cm (con la PCA 3D era 78 × 71 × 39 cm, storta). Con la base 55/63 > 0,85 la cassa è trattata come oggetto tondo nel calcolo della presa.
+- Problemi e soluzioni: la prima versione era troppo complessa da spiegare → riscritta a gradini, la bozza è stata cancellata. Idee della bozza da riprendere: salvare la selezione pulita (servirà alla rimozione), scala dall'altezza della persona (per il nostro video), filtro delle gaussiane enormi e scatola orientata disegnata su più viste.
+- Prossimo passo: provarla con la selezione di Ludovica appena lavora sulle gaussiane; poi PR di `localizzazione` in `progetto` e rimozione.
