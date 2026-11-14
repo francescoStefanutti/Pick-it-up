@@ -55,9 +55,11 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
   solo del gruppo.
 - `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Commenti del codice in inglese
   (come in `comune/` ed `esportazione/` dal commit "added comments"); note (`CLAUDE.md`, `NOTE.md`, `COMPITO.md`) in italiano.
-- Il nostro codice è il pacchetto Python **`progetto/`**, una sottocartella per fase (ognuna ha un `__init__.py` che dice
-  a cosa serve): `comune/` (funzioni condivise), `esportazione/` (ambiente `hugs`), `dati/`, `selezione/`,
-  `localizzazione/`, `rimozione/`, `valutazione/`, `avatar/`, più `neuman/` (Dockerfile del preprocessing). Il codice di HUGS (`hugs/`, `scripts/`, ...) resta com'è.
+- Il nostro codice è il pacchetto Python **`progetto/`**, una sottocartella per fase: `comune/` (funzioni condivise),
+  `esportazione/` (ambiente `hugs`), `dati/`, `selezione/`, `localizzazione/`, `rimozione/`, `valutazione/`,
+  `trasporto/` (IK del braccio e trasporto dell'oggetto, ambiente `hugs`), più `neuman/` (Dockerfile del preprocessing).
+  Le cartelle hanno un `__init__.py` che dice a cosa serve, tranne `trasporto/`: con `python -m` funziona lo stesso.
+  Il codice di HUGS (`hugs/`, `scripts/`, ...) resta com'è.
 - Tutto si lancia **dalla cartella principale con `python -m`** (es. `python -m progetto.dati.prepara_pacchetto`);
   import tra cartelle: `from progetto.comune.render_gsplat import render`. Gli script di Ludovica per ora no (vedi sotto).
 
@@ -118,7 +120,9 @@ Da sapere sui dati esportati (verificato con gsplat):
   formula di Inria sul quaternione così com'è e la si passa con `covars=` (funzione `covariances` in `progetto/comune/render_gsplat.py`).
 - Altri parametri per riprodurre Inria: `near_plane=0.2`, `eps2d=0.3`.
 - **La scena ha i coefficienti SH di grado 1-3 tutti a zero**: in pratica solo colore base anche se `sh_degree` vale 3.
-- Scala: la persona è alta ~14 unità → **1 unità ≈ 12 cm** (stima, da raffinare per gli errori in cm).
+- Scala: viene da `smpl_scale` di HUGS (SMPL è in metri, la scena no): nel fotogramma 0 vale 8,377, quindi
+  **1 unità ≈ 11,9 cm**; varia del ±7% tra i fotogrammi (8,23–9,44), quindi va presa quella del fotogramma usato.
+  Coerente con la persona alta ~14 unità.
 - Persona a ~30 unità dalla telecamera, scena con mediana ~50. Tra f000 e f005 cambiano sia la telecamera sia la posizione
   della persona (~27 unità).
 
@@ -171,7 +175,8 @@ Note:
 
 ## Compito attuale
 
-Vedi `progetto/localizzazione/COMPITO.md`.
+IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
+(La localizzazione, `progetto/localizzazione/COMPITO.md`, è fatta sul branch `localizzazione`, non ancora unita.)
 
 ## Fuori programma, per ora
 

@@ -80,3 +80,11 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Risultati (cassa grigia, selezione a cubo): 2914 gaussiane dopo la pulizia; tavolo a 9,2° dal "su" delle telecamere; scatola 63 × 55 × 61 cm (con la PCA 3D era 78 × 71 × 39 cm, storta). Con la base 55/63 > 0,85 la cassa è trattata come oggetto tondo nel calcolo della presa.
 - Problemi e soluzioni: la prima versione era troppo complessa da spiegare → riscritta a gradini, la bozza è stata cancellata. Idee della bozza da riprendere: salvare la selezione pulita (servirà alla rimozione), scala dall'altezza della persona (per il nostro video), filtro delle gaussiane enormi e scatola orientata disegnata su più viste.
 - Prossimo passo: provarla con la selezione di Ludovica appena lavora sulle gaussiane; poi PR di `localizzazione` in `progetto` e rimozione.
+
+## 2026-11-14 · IK, gradino 0: come HUGS mette in posa la persona
+- Cosa: letti `hugs/models/hugs_trimlp.py` (`forward`), `hugs/models/modules/smpl_layer.py`, `modules/lbs.py` e `_human`; nessun codice. Decisa la cartella `progetto/trasporto/` (senza `__init__.py`) al posto di `progetto/avatar/`.
+- Perché: base per l'IK del braccio destro.
+- File toccati: `CLAUDE.md` (struttura, scala, compito attuale), `README.md` (struttura); tolto `progetto/avatar/`; aggiunto `progetto/trasporto/COMPITO_IK.md`.
+- Risultati: lo scheletro è `trainer.human_gs.smpl` (SMPL neutro). `forward` non restituisce le articolazioni: si ottengono chiamando `smpl(...)`, `joints[0, :24]` (le altre 21 sono viso, piedi, polpastrelli). Ordine: SMPL in metri (`global_orient` ruota attorno al bacino) → × `smpl_scale` → + `transl`; le gaussiane seguono le stesse trasformazioni. `body_pose` = asse-angolo, 69 = 23 × 3, articolazione j in [3(j−1), 3j); il gradiente passa (serve `requires_grad` e niente `no_grad`).
+- Problemi e soluzioni: `smpl_scale` cambia per fotogramma (8,23–9,44): 1 unità ≈ 11,9 cm nel fotogramma 0.
+- Prossimo passo: gradino 1, `progetto/trasporto/articolazioni.py`.
