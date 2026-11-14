@@ -88,3 +88,11 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Risultati: lo scheletro è `trainer.human_gs.smpl` (SMPL neutro). `forward` non restituisce le articolazioni: si ottengono chiamando `smpl(...)`, `joints[0, :24]` (le altre 21 sono viso, piedi, polpastrelli). Ordine: SMPL in metri (`global_orient` ruota attorno al bacino) → × `smpl_scale` → + `transl`; le gaussiane seguono le stesse trasformazioni. `body_pose` = asse-angolo, 69 = 23 × 3, articolazione j in [3(j−1), 3j); il gradiente passa (serve `requires_grad` e niente `no_grad`).
 - Problemi e soluzioni: `smpl_scale` cambia per fotogramma (8,23–9,44): 1 unità ≈ 11,9 cm nel fotogramma 0.
 - Prossimo passo: gradino 1, `progetto/trasporto/articolazioni.py`.
+
+## 2026-11-14 · IK, gradino 1: articolazioni di un fotogramma
+- Cosa: `progetto/trasporto/articolazioni.py` (ambiente `hugs`, lineare): legge i parametri SMPL del fotogramma da `4d_humans/smpl_optimized_aligned_scale.npz` (gli stessi di HUGS), calcola le 24 articolazioni con lo SMPL di HUGS, poi × `smpl_scale` + `transl`; salva `export/lab_smpl_f000.npz` (articolazioni + parametri) e un'immagine con lo scheletro sulla foto.
+- Perché: l'IK ha bisogno delle articolazioni nelle coordinate della scena; HUGS non le restituisce.
+- File toccati: `progetto/trasporto/articolazioni.py` (nuovo).
+- Problemi e soluzioni: niente modello di HUGS (si carica in pochi secondi); la telecamera si calcola nello script perché nell'ambiente `hugs` non c'è gsplat. `SEQ` e `FRAME` costanti, scala dal fotogramma: vale anche per il nostro video, se c'è `4d_humans/` (vedi il problema del preprocessing).
+- Risultati: fotogramma 0, 1 unità = 11,9 cm; braccio destro (14, 17, 19, 21, 23) con una gaussiana della persona a ≤ 1 cm e centro delle gaussiane vicine a 1–4 cm; scheletro allineato alla persona nella foto. Il test con le distanze prova scala e traslazione, non la posizione anatomica esatta: il controllo con i pesi di skinning va al gradino 2.
+- Prossimo passo: gradino 2, `ik.py`.
