@@ -96,3 +96,14 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Problemi e soluzioni: SMPL ruota attorno al bacino, l'allineamento di NeuMan attorno all'origine → `transl = t + s·(R − I)·J0`, verificata su `lab` (errore 6·10⁻⁶ unità rispetto alla ricetta di NeuMan). Maschere invertite (Detectron2: 255 = sfondo). Una sola forma del corpo: mediana dei `betas` (in `lab` variano al massimo di 0,04).
 - Risultati su `lab`: 103 fotogrammi, scala 7,90–8,58, M similitudine esatta; stessi campi e forme dei file veri.
 - Prossimo passo: `confronta_conversione.py`; poi addestrare HUGS su `lab` con i dati convertiti.
+
+## 2026-11-14 · Confronto della conversione su lab (confronta_conversione.py)
+- Cosa: `progetto/neuman/confronta_conversione.py` (ambiente `hugs`): per ogni fotogramma scale, distanza dei bacini e distanza media delle 24 articolazioni (cm) tra `4d_humans/` (4D-Humans) e `4d_humans_neuman/` (convertito), IoU delle maschere; immagine con i due scheletri sui fotogrammi migliore, mediano e peggiore (telecamere da COLMAP con `NeuManReader.read_captures`).
+- Perché: capire quanto il SMPL di NeuMan differisce da quello con cui HUGS è stato addestrato.
+- File toccati: `progetto/neuman/confronta_conversione.py` (nuovo).
+- Risultati: scala NeuMan/4D-Humans mediana 0,959 (estremo 0,878); bacini 6,8 cm in mediana (max 21,1); articolazioni 8,5 cm (max 26,2, fotogramma 28, di profilo); IoU maschere 0,926 (min 0,844). La differenza sta soprattutto lungo la linea di vista (bacini: 6,0 cm in profondità contro 3,5 cm di traverso; fotogramma 28: 21,0 contro 2,2): le due stime spiegano la foto allo stesso modo ma non concordano sulla distanza. La conversione in sé è esatta.
+- Problemi e soluzioni: HUGS crea sempre il dataset di animazione e `mocap_path(seq)` (`hugs/datasets/neuman.py:62`) accetta solo le sei sequenze di NeuMan (guarda `os.path.basename(seq)`); per il nostro video servirà un ramo in più lì (modifica a HUGS, da annotare).
+- Prossimo passo, prova di addestramento (da fare più tardi):
+  1. sequenza `data/neuman/dataset_neuman/lab/` con collegamenti a tutto il contenuto di `data/neuman/dataset/lab/` tranne `4d_humans`, e `4d_humans` → `../../dataset/lab/4d_humans_neuman`;
+  2. due addestramenti con lo stesso comando, per un confronto alla pari: `python main.py --cfg_file cfg_files/release/neuman/hugs_human_scene.yaml dataset.seq=lab train.anim_interval=100000` (dati veri) e lo stesso con `dataset.seq=../dataset_neuman/lab` (dati convertiti; il nome finale resta `lab`, quindi `mocap_path` funziona senza toccare HUGS);
+  3. valutazione di entrambi con `python scripts/evaluate.py -o <cartella dell'addestramento>` e confronto di PSNR/SSIM/LPIPS (immagine intera e solo persona) tra loro e con il modello pre-addestrato (26,0 / 0,92 / 0,07 e 18,8 / 0,76 / 0,15); per le metriche "solo persona" usare le stesse maschere per i due modelli.
