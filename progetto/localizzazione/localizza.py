@@ -25,7 +25,7 @@ from progetto.comune.render_gsplat import camera_from_npz, covariances
 
 SEQ = "lab"
 CM_PER_UNITA = 12          # scala di lab: circa 12 cm per unita'
-FOTO = 0                   # fotogramma per la posizione della persona e per il disegno di controllo
+FOTO = 56                  # fotogramma per la posizione della persona e per il disegno di controllo
 
 scena = np.load(f"export/{SEQ}_scena.npz")
 scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")   # una voce vero/falso per ogni gaussiana della scena

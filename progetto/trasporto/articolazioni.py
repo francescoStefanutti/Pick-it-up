@@ -21,7 +21,7 @@ from hugs.cfg.constants import SMPL_PATH
 from hugs.models.modules.smpl_layer import SMPL
 
 SEQ = "lab"
-FRAME = 0                  # video frame
+FRAME = 56                 # video frame
 NEAR = 1.0                 # "nearby" Gaussians: closer than this to a joint (scene units)
 ARM = {14: "right collar", 17: "right shoulder", 19: "right elbow", 21: "right wrist", 23: "right hand"}
 

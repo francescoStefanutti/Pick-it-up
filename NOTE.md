@@ -96,3 +96,11 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Problemi e soluzioni: niente modello di HUGS (si carica in pochi secondi); la telecamera si calcola nello script perché nell'ambiente `hugs` non c'è gsplat. `SEQ` e `FRAME` costanti, scala dal fotogramma: vale anche per il nostro video, se c'è `4d_humans/` (vedi il problema del preprocessing).
 - Risultati: fotogramma 0, 1 unità = 11,9 cm; braccio destro (14, 17, 19, 21, 23) con una gaussiana della persona a ≤ 1 cm e centro delle gaussiane vicine a 1–4 cm; scheletro allineato alla persona nella foto. Il test con le distanze prova scala e traslazione, non la posizione anatomica esatta: il controllo con i pesi di skinning va al gradino 2.
 - Prossimo passo: gradino 2, `ik.py`.
+
+## 2026-11-14 · IK, gradino 2a: braccio e tronco verso il punto di presa
+- Cosa: `progetto/trasporto/ik.py` (ambiente `hugs`, solo lo scheletro): Adam sulle rotazioni di clavicola, spalla, gomito e polso destri [14, 17, 19, 21] e della spina [3, 6, 9] (costante `JOINTS`); perdita = distanza mano–punto di presa in metri² + λ·|θ − θ₀|² (λ braccio 1e-3, spina 1e-2). Se il bersaglio è oltre il 90% del braccio in orizzontale, sposta l'avatar con `transl`. Salva `export/lab_ik_f056.npz` e un'immagine (foto + vista di lato). Fotogramma di partenza 56: `FRAME = 56` in `articolazioni.py`, `FOTO = 56` in `localizza.py`.
+- Perché: portare la mano dell'avatar sull'oggetto.
+- File toccati: `progetto/trasporto/ik.py` (nuovo); costanti in `progetto/trasporto/articolazioni.py` e `progetto/localizzazione/localizza.py`.
+- Risultati su `lab`: bersaglio 103 cm sotto la spalla e 32 cm in orizzontale (nessuno spostamento); mano a 4,3 cm dal bersaglio; spina 59° + 27° + 19°; gomito quasi dritto ma non piegato al contrario (componente y 0,75 → 0,03).
+- Problemi e soluzioni: nel fotogramma 0 l'oggetto stava alla sinistra della persona e le braccia erano incrociate → fotogramma 56 (oggetto a destra, braccio disteso). Distanza in metri (÷ `smpl_scale`) perché i pesi valgano per qualsiasi scena. **Su `lab` la posa è forzata**: la cassa è sul pavimento e, senza anche e ginocchia, l'avatar arriva giù solo piegando la spina. **`LAMBDA_SPINE` andrà tarato sul nostro video**, con l'oggetto sul tavolo.
+- Prossimo passo: parte 2b, gaussiane della persona nella nuova posa con `_human` e rendering con gsplat.
