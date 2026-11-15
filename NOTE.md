@@ -112,3 +112,10 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Problemi e soluzioni: la modifica a `localizza.py` era stata fatta nella worktree `~/ml-hugs-conversione` (branch `conversione`, dove `FOTO = 0`): portata su `trasporto` tenendo `FOTO = 56`. Rilanciati i tre script: `lab_smpl_f056.npz`, `lab_localizzazione.npz` e `lab_ik_f056.npz` identici ai precedenti (differenza 0 in ogni campo); mano ancora a 4,3 cm dal bersaglio.
 - Da decidere: i campi salvati da `localizza.py` (`centro`, `punto_presa`, `normale_tavolo`, …) sono in italiano, contro la regola nuova; rinominarli vuol dire cambiare anche la lettura in `ik.py`.
 - Prossimo passo: gradino 2b, gaussiane nella posa dell'IK e rendering.
+
+## 2026-11-15 · Campi in italiano nei .npz dell'IK
+- Cosa: regola sulla lingua aggiornata in `CLAUDE.md` (script interamente in italiano, anche i campi dei `.npz` che scriviamo e leggiamo solo noi; in inglese restano i campi letti da HUGS o dagli script comuni: `4d_humans/`, `human_*`, `scene_*`, `cam_*`). In `articolazioni.py` e `ik.py` i campi salvati diventano `articolazioni`, `orientamento`, `posa`, `forma`, `spostamento`, `scala`, `fotogramma`, `bersaglio`, `spostamento_avatar`; in `ik.py` la variabile `avvicinamento` diventa `spostamento_avatar`. I campi di `localizza.py` restano in italiano come sono.
+- Perché: un'unica lingua nei nostri script e nei file che si passano.
+- File toccati: `CLAUDE.md`, `progetto/trasporto/articolazioni.py`, `progetto/trasporto/ik.py`. Nella worktree `conversione` ripristinati con `git restore` `localizza.py` e `__init__.py`.
+- Problemi e soluzioni: nessuno. Rilanciati i due script: `lab_smpl_f056.npz` e `lab_ik_f056.npz` hanno gli stessi valori di prima (differenza 0 campo per campo); mano a 4,3 cm.
+- Prossimo passo: gradino 2b (`presa.py`, `disegna_presa.py`).

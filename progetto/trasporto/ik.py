@@ -38,12 +38,12 @@ SPALLA, GOMITO, MANO = 17, 19, 23      # numeri delle articolazioni usate per no
 scheletro = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")      # carico il file da articolazioni.py
 loc = np.load(f"export/{SEQ}_localizzazione.npz")                     # carico il file da localizza.py
 bersaglio, su, p_tavolo = loc["punto_presa"], loc["normale_tavolo"], loc["punto_tavolo"] # da localizza py prendo il punto di presa, la normale del tavolo e il punto medio
-scala = float(scheletro["smpl_scale"])                                # unita' della scena per metro
-spostamento = scheletro["transl"].copy()                              # copia dello scheletro per modificarla dopo
+scala = float(scheletro["scala"])                                     # unita' della scena per metro
+spostamento = scheletro["spostamento"].copy()                         # copia dello scheletro per modificarla dopo
 smpl = SMPL(SMPL_PATH)                                                # stesso modello usato in articolazioni.py
-forma = torch.from_numpy(scheletro["betas"]).float()[None]            
-orientamento = torch.from_numpy(scheletro["global_orient"]).float()[None]   # ridefinisco forma e orientamento come in articolazioni.py perchè questi non cambiano durante ik
-posa0 = torch.from_numpy(scheletro["body_pose"]).float().view(23, 3)        # la posa iniziale. .view(23, 3) riorganizza i 69 numeri in una tabella di 23 righe e 3 colonne, una riga per articolazione:
+forma = torch.from_numpy(scheletro["forma"]).float()[None]
+orientamento = torch.from_numpy(scheletro["orientamento"]).float()[None]    # ridefinisco forma e orientamento come in articolazioni.py perchè questi non cambiano durante ik
+posa0 = torch.from_numpy(scheletro["posa"]).float().view(23, 3)      # la posa iniziale. .view(23, 3) riorganizza i 69 numeri in una tabella di 23 righe e 3 colonne, una riga per articolazione:
 
 
 # È lo stesso calcolo di articolazioni.py: SMPL, prime 24 articolazioni, × scala, + spostamento. 
@@ -62,11 +62,11 @@ d = bersaglio - J0[SPALLA]                      # vettore spalla bersaglio
 sotto = -(d @ su)                               # quanto il bersaglio e' sotto la spalla
 orizzontale = d + sotto * su                    # la parte orizzontale di d: d meno la sua parte verticale
 dist_orizz = np.linalg.norm(orizzontale)
-avvicinamento = max(dist_orizz - PORTATA * braccio, 0) * orizzontale / dist_orizz      # ci dice quanto dobbiamo spostare lavatar per portare il bersaglio al limite della portata comoda.
-spostamento = spostamento + avvicinamento
+spostamento_avatar = max(dist_orizz - PORTATA * braccio, 0) * orizzontale / dist_orizz      # ci dice quanto dobbiamo spostare lavatar per portare il bersaglio al limite della portata comoda.
+spostamento = spostamento + spostamento_avatar
 print(f"braccio {100 * braccio / scala:.0f} cm; bersaglio {100 * sotto / scala:.0f} cm sotto la spalla e "
       f"{100 * dist_orizz / scala:.0f} cm lontano in orizzontale; avatar avvicinato di "
-      f"{100 * np.linalg.norm(avvicinamento) / scala:.0f} cm")
+      f"{100 * np.linalg.norm(spostamento_avatar) / scala:.0f} cm")
 
 # 2. IK: Adam sulle rotazioni di ARTICOLAZIONI
 righe = torch.tensor([j - 1 for j in ARTICOLAZIONI])                  # righe associate alle articolazioni che si muovono
@@ -90,9 +90,9 @@ posa = posa0.index_put((righe,), theta).detach()                     # quella in
 J1 = articolazioni_nella_scena(posa, spostamento).detach().numpy()   # lo scheletro nella posa finale, in numpy.
 print(f"finale: mano a {100 * np.linalg.norm(J1[MANO] - bersaglio) / scala:.1f} cm dal bersaglio")  # La stampa dà la distanza finale della mano dal bersaglio in cm
 # La posa finale viene rimessa in fila (69 numeri, reshape(69)) e in numpy.
-np.savez(f"export/{SEQ}_ik_f{FOTOGRAMMA:03d}.npz", joints=J1, global_orient=scheletro["global_orient"],
-         body_pose=posa.reshape(69).numpy(), betas=scheletro["betas"], transl=spostamento, smpl_scale=scala,
-         frame=FOTOGRAMMA, target=bersaglio, shift=avvicinamento)
+np.savez(f"export/{SEQ}_ik_f{FOTOGRAMMA:03d}.npz", articolazioni=J1, orientamento=scheletro["orientamento"],
+         posa=posa.reshape(69).numpy(), forma=scheletro["forma"], spostamento=spostamento, scala=scala,
+         fotogramma=FOTOGRAMMA, bersaglio=bersaglio, spostamento_avatar=spostamento_avatar)
 
 
 

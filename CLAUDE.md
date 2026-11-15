@@ -55,9 +55,12 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
   solo del gruppo.
 - `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Note (`CLAUDE.md`, `NOTE.md`,
   `COMPITO.md`) in italiano.
-- **Lingua degli script (dal 15 novembre):** gli script di Francesco sono **in italiano**: docstring, commenti, nomi delle
-  variabili e messaggi stampati. Restano **in inglese i nomi dei campi nei file salvati** (`.npz`), perché li leggono gli
-  altri script. Il codice già scritto in inglese (`comune/`, `esportazione/`, `dati/`, `neuman/`) resta com'è finché non si riscrive.
+- **Lingua degli script (dal 15 novembre):** gli script di Francesco sono **interamente in italiano**: docstring, commenti,
+  nomi delle variabili, messaggi stampati e anche i nomi dei campi nei `.npz` che scrivono e leggono solo loro (per esempio
+  `export/<seq>_localizzazione.npz`, `export/<seq>_smpl_fNNN.npz`, `export/<seq>_ik_fNNN.npz`). Restano **in inglese** solo
+  i campi dei file letti da HUGS (`4d_humans/`) o dagli script comuni in inglese (`render_gsplat.py`, `esportazione/`:
+  `human_*`, `scene_*`, `cam_*`). Il codice già scritto in inglese (`comune/`, `esportazione/`, `dati/`, `neuman/`) resta
+  com'è finché non si riscrive.
 - Il nostro codice è il pacchetto Python **`progetto/`**, una sottocartella per fase: `comune/` (funzioni condivise),
   `esportazione/` (ambiente `hugs`), `dati/`, `selezione/`, `localizzazione/`, `rimozione/`, `valutazione/`,
   `trasporto/` (IK del braccio e trasporto dell'oggetto, ambiente `hugs`), più `neuman/` (Dockerfile del preprocessing).

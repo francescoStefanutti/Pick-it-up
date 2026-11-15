@@ -45,8 +45,8 @@ smpl = SMPL(SMPL_PATH)           # crea il modello leggendo il file
 in_lotto = lambda x: torch.from_numpy(x).float()[None]  # array numpy -> tensore con un "lotto" di un solo corpo
 uscita = smpl(betas=in_lotto(forma), body_pose=in_lotto(posa), global_orient=in_lotto(orientamento))   # si costruisce il corpo in posa. con la cinematica diretta. uscita avrà le posizioni delle articolazioni 
 articolazioni = uscita.joints[0, :24].detach().numpy() * scala + spostamento   # porto le articolazioni dello scheletro nella stanza. Prima si ingrandisce (da metri a unità della scena, × 8,48), poi si sposta nel punto giusto
-np.savez(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz", joints=articolazioni, global_orient=orientamento,
-         body_pose=posa, betas=forma, transl=spostamento, smpl_scale=scala, frame=FOTOGRAMMA) # Salva le articolazioni e tutti i parametri da cui vengono. ik.py leggerà i parametri per modificarli
+np.savez(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz", articolazioni=articolazioni, orientamento=orientamento,
+         posa=posa, forma=forma, spostamento=spostamento, scala=scala, fotogramma=FOTOGRAMMA) # Salva le articolazioni e tutti i parametri da cui vengono. ik.py leggerà i parametri per modificarli
 
 
 
