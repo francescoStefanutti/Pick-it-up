@@ -119,3 +119,11 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - File toccati: `CLAUDE.md`, `progetto/trasporto/articolazioni.py`, `progetto/trasporto/ik.py`. Nella worktree `conversione` ripristinati con `git restore` `localizza.py` e `__init__.py`.
 - Problemi e soluzioni: nessuno. Rilanciati i due script: `lab_smpl_f056.npz` e `lab_ik_f056.npz` hanno gli stessi valori di prima (differenza 0 campo per campo); mano a 4,3 cm.
 - Prossimo passo: gradino 2b (`presa.py`, `disegna_presa.py`).
+
+## 2026-11-15 · IK, gradino 2b: gaussiane nella posa di presa
+- Cosa: `progetto/trasporto/presa.py` (ambiente `hugs`): carica HUGS come `export_gaussians.py` (checkpoint cercati in `MODELLO` o `MODELLO/ckpt/`), prende i dati del fotogramma con `_frame_data`, sostituisce posa e spostamento con quelli di `lab_ik_f056.npz` e mette in posa le gaussiane con `_human`; salva `export/lab_presa_f056.npz` con `human_*` e `cam_*`. `progetto/trasporto/disegna_presa.py` (ambiente `cv`): persona originale e in presa nella scena, con gsplat, dai fotogrammi 56 e 84; immagine `output/progetto/trasporto/presa_f056.png`.
+- Perché: vedere l'avatar vero (le gaussiane di HUGS), non solo lo scheletro, arrivare sull'oggetto.
+- File toccati: `progetto/trasporto/presa.py`, `progetto/trasporto/disegna_presa.py` (nuovi).
+- Risultati: parametri del fotogramma di HUGS identici a quelli di `articolazioni.py` (differenza 0); 13.670 gaussiane cucite a mano e polso destri, il loro centro a 3,2 cm dal punto di presa e a 1,9 cm dalla mano dello scheletro (la più vicina a 0,2 cm). Nell'immagine l'avatar si china e tocca la cassa da entrambe le telecamere, senza deformazioni evidenti.
+- Problemi e soluzioni: nessuno. Il fotogramma 84 è quello esportato che vede la persona del 56 dalla direzione più diversa (14°): in `lab` la telecamera ruota più che spostarsi.
+- Prossimo passo: gradino 3, animazione (dalla posa iniziale a quella di presa, poi sollevamento).
