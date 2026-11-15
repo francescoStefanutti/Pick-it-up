@@ -53,8 +53,11 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
   **Mai committare** dati, modelli o file di SMPL e AMASS: le loro licenze vietano la ridistribuzione.
 - **Nei commit e nelle PR niente righe `Co-Authored-By` o altre attribuzioni a Claude**: il repository deve risultare
   solo del gruppo.
-- `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Commenti del codice in inglese
-  (come in `comune/` ed `esportazione/` dal commit "added comments"); note (`CLAUDE.md`, `NOTE.md`, `COMPITO.md`) in italiano.
+- `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Note (`CLAUDE.md`, `NOTE.md`,
+  `COMPITO.md`) in italiano.
+- **Lingua degli script (dal 15 novembre):** gli script di Francesco sono **in italiano**: docstring, commenti, nomi delle
+  variabili e messaggi stampati. Restano **in inglese i nomi dei campi nei file salvati** (`.npz`), perché li leggono gli
+  altri script. Il codice già scritto in inglese (`comune/`, `esportazione/`, `dati/`, `neuman/`) resta com'è finché non si riscrive.
 - Il nostro codice è il pacchetto Python **`progetto/`**, una sottocartella per fase: `comune/` (funzioni condivise),
   `esportazione/` (ambiente `hugs`), `dati/`, `selezione/`, `localizzazione/`, `rimozione/`, `valutazione/`,
   `trasporto/` (IK del braccio e trasporto dell'oggetto, ambiente `hugs`), più `neuman/` (Dockerfile del preprocessing).

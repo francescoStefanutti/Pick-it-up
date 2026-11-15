@@ -23,112 +23,114 @@ import torch
 
 from progetto.comune.render_gsplat import camera_from_npz, covariances
 
-SEQ = "lab"
-CM_PER_UNITA = 12          # scala di lab: circa 12 cm per unita'
-FOTO = 56                  # fotogramma per la posizione della persona e per il disegno di controllo
+SEQ = "lab"                
+CM_PER_UNITA = 12          # scala di lab: circa 12 cm per unita', sarà da cambiare per nostro video
+FOTO = 56                  # fotogramma di riferimento che serve per la posizione della persona e per il disegno di controllo
 
-scena = np.load(f"export/{SEQ}_scena.npz")
-scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")   # una voce vero/falso per ogni gaussiana della scena
+scena = np.load(f"export/{SEQ}_scena.npz")      # file con tutte le guassiane che viene da export_scene
+scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")   # una voce vero/falso per ogni gaussiana della scena, in questo caso viene dal file selezione scatola ma sarà sostituito dal file che viene dagli script voto
 
-# gaussiane dell'oggetto: centro, opacita', dimensioni e rotazione
-xyz = scena["scene_xyz"][scelti]
-opacita = scena["scene_opacity"][scelti, 0]
-scale = np.abs(scena["scene_scales"][scelti])
-rotq = scena["scene_rotq"][scelti]
+# gaussiane dell'oggetto
+xyz = scena["scene_xyz"][scelti]                # centro oggetto
+opacita = scena["scene_opacity"][scelti, 0]     # opacità
+scale = np.abs(scena["scene_scales"][scelti])   # dimensioni, abs perchè gaussiane possono avere scale engativa ma a noiserve valore assoluto per calcoli
+rotq = scena["scene_rotq"][scelti]              # rotazione
 
 # ---------------------------------------------------------------------------------------------
-# A1. pulizia: via le quasi trasparenti, poi (come Ludovica) quelle lontane dalla mediana
-tieni = opacita >= 0.1
-mediano = np.median(xyz[tieni], axis=0)
+# A1. pulizia: via le quasi trasparenti, poi (come Ludovica) quelle lontane dalla mediana. 
+tieni = opacita >= 0.1                      # tengo solo quelle non trapsarenti               
+mediano = np.median(xyz[tieni], axis=0)     
 d = np.linalg.norm(xyz - mediano, axis=1)
-tieni &= d < 3 * np.median(d[tieni])
+tieni &= d < 3 * np.median(d[tieni])        # tengo le guassiane a una distanza minore di 3 volte quella tipica
+# Questa pulizia toglie gli intrusi lontani e isolati. Non toglie quelli attaccati all’oggetto, servono i passi successivi
 
 # ---------------------------------------------------------------------------------------------
 # B. il tavolo
 # B1. "su" approssimativo dalle telecamere: chi filma tiene il telefono dritto. L'asse y della
 #     telecamera punta in basso nell'immagine, quindi il suo "su" nel mondo e' -(riga 1 di R).
 su_tel = np.mean([-camera_from_npz(np.load(f))["viewmat"][1, :3].cpu().numpy()
-                  for f in glob.glob(f"export/{SEQ}_fotogrammi/*.npz")], axis=0)
+                  for f in glob.glob(f"export/{SEQ}_fotogrammi/*.npz")], axis=0)   # l’elenco di tutti i file dei fotogrammi esportati, per ognuno prendo -la prima riga della telecamera e poi faccio la media
 su_tel /= np.linalg.norm(su_tel)
 
-# B2. candidati: gaussiane solide della scena, non dell'oggetto, attorno alla base dell'oggetto
-h_ogg = (xyz[tieni] - mediano) @ su_tel                                    # altezza delle gaussiane dell'oggetto
-fondo, cima = np.percentile(h_ogg, [2, 98])
-r_ogg = np.percentile(np.linalg.norm(xyz[tieni] - mediano - np.outer(h_ogg, su_tel), axis=1), 98)
-tutte = scena["scene_xyz"] - mediano
+# B2. Ransac dopo calcolerà il piano, per facilitargli il lavoro calcoliamo prima dei plausibili candidati: 
+#     gaussiane solide della scena, non dell'oggetto, attorno alla base dell'oggetto
+h_ogg = (xyz[tieni] - mediano) @ su_tel                                    # altezza delle gaussiane dell'oggetto: prodotto scalare tra posizione gaussiane rispetto a mediano e vettore "su" 
+fondo, cima = np.percentile(h_ogg, [2, 98])                                # tolgo outlier
+r_ogg = np.percentile(np.linalg.norm(xyz[tieni] - mediano - np.outer(h_ogg, su_tel), axis=1), 98)  # tengo solo parte orizzontale togliendo la parte verticale calcolata
+tutte = scena["scene_xyz"] - mediano                                        # stessi conti appena fatti ma per tutte le gaussiane così da comparare
 h = tutte @ su_tel                                                          # altezza di ogni gaussiana
 r = np.linalg.norm(tutte - np.outer(h, su_tel), axis=1)                     # distanza orizzontale
-cand = scena["scene_xyz"][~scelti & (scena["scene_opacity"][:, 0] > 0.5)
-                          & (np.abs(h - fondo) < 0.5 * (cima - fondo)) & (r < 2 * r_ogg)]
+cand = scena["scene_xyz"][~scelti & (scena["scene_opacity"][:, 0] > 0.5)                    # le gaussiane del tavolo: non appartengono all'oggetto, non sono semitrasparenti
+                          & (np.abs(h - fondo) < 0.5 * (cima - fondo)) & (r < 2 * r_ogg)]   # stanno all'altezza del fondo dell'oggetto, e a una distanza minore di 2 raggi
 
 # B3. RANSAC: tanti piani per 3 punti a caso; tra quelli quasi orizzontali vince quello con piu' candidati vicini
-tol = 0.03 * max(cima - fondo, 2 * r_ogg)                                   # "vicino al piano"
+tol = 0.03 * max(cima - fondo, 2 * r_ogg)                          # tolleranza per cui un punto è "vicino al piano"
 rng = np.random.default_rng(0)
 migliori = None
 for _ in range(300):
-    a, b, c = cand[rng.choice(len(cand), 3, replace=False)]
-    n = np.cross(b - a, c - a)                                              # normale del piano per a, b, c
-    if np.linalg.norm(n) == 0:
+    a, b, c = cand[rng.choice(len(cand), 3, replace=False)]        # prende tre punti a caso tra i candidati
+    n = np.cross(b - a, c - a)                                     # normale del piano per a, b, c
+    if np.linalg.norm(n) == 0:                                     # skip se sono allineati su una retta
         continue
     n /= np.linalg.norm(n)
-    if abs(n @ su_tel) < np.cos(np.radians(30)):                            # troppo inclinato: muro o tenda
+    if abs(n @ su_tel) < np.cos(np.radians(30)):                   # scarto piani troppo inclinati
         continue
-    vicini = np.abs((cand - a) @ n) < tol
-    if migliori is None or vicini.sum() > migliori.sum():
+    vicini = np.abs((cand - a) @ n) < tol                          # i vicini hanno distanza minore di tolleranza                 
+    if migliori is None or vicini.sum() > migliori.sum():          # aggiorno tenendo piano che ha maggior numero di vicini
         migliori = vicini
 assert migliori is not None, "nessun piano d'appoggio trovato"
-# piano rifinito con tutti i punti vicini: passa per la loro media, normale = direzione di minima dispersione
-p_tavolo = cand[migliori].mean(axis=0)
-normale = np.linalg.svd(cand[migliori] - p_tavolo, full_matrices=False)[2][-1]
+# piano rifinito con tutti i punti vicini calcolati: passa per la loro media, normale = direzione di minima dispersione
+p_tavolo = cand[migliori].mean(axis=0)                             # baricentro
+normale = np.linalg.svd(cand[migliori] - p_tavolo, full_matrices=False)[2][-1]    # svd per calcolare direzione di minima dispersione, cioè la  del tavolo
 if normale @ su_tel < 0:
-    normale = -normale
+    normale = -normale                                             # si orienta la normale verso l'alto
 
 # B4. via le gaussiane dell'oggetto che stanno sul tavolo o sotto
-tieni &= (xyz - p_tavolo) @ normale > 2 * tol
-xyz, opacita, scale, rotq = xyz[tieni], opacita[tieni], scale[tieni], rotq[tieni]
+tieni &= (xyz - p_tavolo) @ normale > 2 * tol           # il prodotto scalare mi dice se una gaussiana sta sopra o sotto il tavolo. tengo solo quelle più in alto di due volte la tolleranza
+xyz, opacita, scale, rotq = xyz[tieni], opacita[tieni], scale[tieni], rotq[tieni]     # applico la maschera definitiva e ottengo le gaussiane pulite dell'oggetto
 print(f"{scelti.sum()} gaussiane scelte, {len(xyz)} dopo la pulizia; "
       f"tavolo: {migliori.sum()} gaussiane, {np.degrees(np.arccos(normale @ su_tel)):.1f} gradi dal 'su' delle telecamere")
 
 # ---------------------------------------------------------------------------------------------
 # A2. centro pesato con l'opacita': le gaussiane che si vedono di piu' contano di piu'
-w = opacita / opacita.sum()
-centro = w @ xyz
+w = opacita / opacita.sum()       # calcolo dei pesi delle opacità
+centro = w @ xyz                  # calcolo del centro pesato sulle opacità
 
 # covarianza dell'oggetto = sparsita' dei centri + forma di ogni gaussiana (Sigma_i = R S^2 R^T)
-sigma = covariances(torch.from_numpy(scale), torch.from_numpy(rotq)).numpy()
+sigma = covariances(torch.from_numpy(scale), torch.from_numpy(rotq)).numpy()     # calcolo quanto è larga ogni gaussiana 
 dist = xyz - centro
-C = (w[:, None] * dist).T @ dist + (w[:, None, None] * sigma).sum(axis=0)
+C = (w[:, None] * dist).T @ dist + (w[:, None, None] * sigma).sum(axis=0)        # calcolo la covarianza  Σ wᵢ (μᵢ − c)(μᵢ − c)ᵀ  +  Σ wᵢ Σᵢ -> estensione totale = quanto sono sparsi i centri  +  quanto è larga, in media, ogni nuvoletta
 
 # ---------------------------------------------------------------------------------------------
-# C. assi dritti: il verticale e' la normale del tavolo; i due orizzontali escono dalla PCA
-#    della covarianza schiacciata sul piano orizzontale
+# C. assi dritti: il verticale e' la normale del tavolo; i due orizzontali escono dalla PCA della covarianza schiacciata sul piano orizzontale
 P = np.eye(3) - np.outer(normale, normale)                                  # toglie la componente verticale
-_, vettori = np.linalg.eigh(P @ C @ P)
-asse1 = vettori[:, -1] - (vettori[:, -1] @ normale) * normale               # orizzontale piu' lungo
+_, vettori = np.linalg.eigh(P @ C @ P)                                      # P C P è la covarianza dell’oggetto “schiacciato” sul piano del tavolo, ne ricavo autovettori e scarto autovalori
+asse1 = vettori[:, -1] - (vettori[:, -1] @ normale) * normale               # autovettore piu' lungo e per sicurezza tolgo componente verticale anche se già non ci dovrebbe esserre
 asse1 /= np.linalg.norm(asse1)
-asse2 = np.cross(normale, asse1)                                            # orizzontale perpendicolare
-assi = np.stack([asse1, asse2, normale], axis=1)                            # colonne: lungo, corto, su
+asse2 = np.cross(normale, asse1)                                            # altro autovettore orizzontale calcolato come perpendicolare
+assi = np.stack([asse1, asse2, normale], axis=1)                            # assi dell'oggetto. colonne: lungo, corto, su
 
 # dimensioni lungo ogni asse: dal 2% al 98% delle posizioni; in verticale si parte dal tavolo
-coord = dist @ assi
-lo, hi = np.percentile(coord, [2, 98], axis=0)
-lo[2] = (p_tavolo - centro) @ normale
-dimensioni = hi - lo
+coord = dist @ assi                                                         # calcoliamo coordinate gaussiane su nuovo sistema di assi
+lo, hi = np.percentile(coord, [2, 98], axis=0)                              # per scartare outlier
+lo[2] = (p_tavolo - centro) @ normale                                       # lo[2] è l’estremo inferiore in verticale. Invece del 2% delle gaussiane, lo si mette all’altezza del tavolo rispetto al centro
+dimensioni = hi - lo                                                        # dimensioni della bounding box intorno all'oggetto
 centro_scatola = centro + assi @ ((lo + hi) / 2)                            # a meta' altezza sopra il tavolo
 
 # ---------------------------------------------------------------------------------------------
-# D. punto di presa: sul lato rivolto alla persona, a meta' altezza (l'altezza del centro della scatola)
+# D. punto di presa: si trova la direzione orizzontale dall’oggetto alla persona, si cammina dal centro dell’oggetto in quella direzione fino al bordo, quel punto sul bordo è il punto di presa.
 f = np.load(f"export/{SEQ}_fotogrammi/{FOTO:05d}.npz")
-verso = f["human_xyz"].mean(axis=0) - centro_scatola                        # dall'oggetto alla persona
+centro_persona = f["human_xyz"].mean(axis=0)
+verso = centro_persona - centro_scatola                                     # direzione da scatola a persona
 verso -= (verso @ normale) * normale                                        # solo la parte orizzontale
 verso /= np.linalg.norm(verso)
-if min(dimensioni[:2]) > 0.85 * max(dimensioni[:2]):
-    t = dimensioni[:2].mean() / 2                                           # oggetto tondo: un raggio
+if min(dimensioni[:2]) > 0.85 * max(dimensioni[:2]):                        # se l'oggetto è tondo (dimensioni sui due assi orizzontali simili)
+    t = dimensioni[:2].mean() / 2                                           # allora la distanza è il raggio
 else:
-    l = np.abs(assi[:, :2].T @ verso)                                       # scatola: primo lato incontrato
-    t = min(dimensioni[0] / 2 / max(l[0], 1e-9), dimensioni[1] / 2 / max(l[1], 1e-9))
-punto_presa = centro_scatola + t * verso
-avvicinamento = -verso                                                      # la mano si muove verso l'oggetto
+    l = np.abs(assi[:, :2].T @ verso)                                       # il prodotto scalare mi dice le componenti del vettore verso sugli assi
+    t = min(dimensioni[0] / 2 / max(l[0], 1e-9), dimensioni[1] / 2 / max(l[1], 1e-9)) # ho raggiunto un bordo se la componente è amggiore della metà ella dimensione su quell'asse
+punto_presa = centro_scatola + t * verso                                    # calcolo punto preciso dove avviene la presa
+avvicinamento = -verso                                                      # la direzione con cui la manoa arriva verso l’oggetto. Servirà per l’animazione
 
 print("centro:", np.round(centro_scatola, 2), " dimensioni (cm):", np.round(dimensioni * CM_PER_UNITA),
       " punto di presa:", np.round(punto_presa, 2))

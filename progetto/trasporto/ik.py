@@ -1,18 +1,18 @@
 """
-ik.py - inverse kinematics (IK, step 2a): the right hand of the SMPL skeleton goes to the grasp point
-computed by localizza.py. Only the skeleton, without loading HUGS.
+ik.py - cinematica inversa (IK, gradino 2a): la mano destra dello scheletro SMPL va sul punto di presa
+calcolato da localizza.py. Solo lo scheletro, senza caricare HUGS.
 
-Unknowns: the rotations (axis-angle, 3 numbers each) of the joints in JOINTS: right collar, shoulder,
-elbow and wrist, plus the three spine joints so the avatar can bend over the table. Everything else
-(other joints, global_orient, betas, smpl_scale) stays as in the frame.
-Loss = |hand - target|^2 (in meters, so the weights do not depend on the units of the scene)
-       + sum_j LAMBDA_j |theta_j - theta_j,initial|^2 (stay close to the initial pose; the spine weighs
-       more, so the body bends only as much as needed), minimized with Adam.
-Hand = SMPL joint 23, in scene coordinates as HUGS does: smpl_scale * SMPL + transl.
-If the target is horizontally farther than REACH x arm length from the shoulder, the whole avatar is
-first moved horizontally (transl) toward it.
+Incognite: le rotazioni (asse-angolo, 3 numeri ciascuna) delle articolazioni in ARTICOLAZIONI: clavicola,
+spalla, gomito e polso destri, piu' le tre articolazioni della schiena, cosi' l'avatar si puo' chinare
+sul tavolo. Tutto il resto (altre articolazioni, orientamento, forma, scala) resta come nel fotogramma.
+Perdita = |mano - bersaglio|^2 (in metri, cosi' i pesi non dipendono dalle unita' della scena)
+          + somma_j LAMBDA_j |theta_j - theta_j,iniziale|^2 (restare vicini alla posa iniziale; la schiena
+          pesa di piu', cosi' il corpo si china solo quanto serve), minimizzata con Adam.
+Mano = articolazione 23 di SMPL, nelle coordinate della scena come fa HUGS: smpl_scale * SMPL + transl.
+Se il bersaglio e' piu' lontano in orizzontale di PORTATA x lunghezza del braccio dalla spalla, prima si
+sposta tutto l'avatar in orizzontale (transl) verso di lui.
 
-Usage (environment `hugs`, from the ml-hugs folder), after articolazioni.py and localizza.py for FRAME:
+Uso (ambiente `hugs`, dalla cartella ml-hugs), dopo articolazioni.py e localizza.py per FOTOGRAMMA:
     python -m progetto.trasporto.ik
 """
 import os
@@ -26,98 +26,110 @@ from hugs.cfg.constants import SMPL_PATH
 from hugs.models.modules.smpl_layer import SMPL
 
 SEQ = "lab"
-FRAME = 56
-ARM = [14, 17, 19, 21]               # right collar, shoulder, elbow, wrist
-SPINE = [3, 6, 9]                    # spine: lets the avatar bend over the table
-JOINTS = ARM + SPINE
-LAMBDA_ARM, LAMBDA_SPINE = 1e-3, 1e-2    # m^2 per rad^2: 1 rad costs like ~3 cm (arm) or ~10 cm (spine) of error
-REACH = 0.9                          # fraction of the arm length that is comfortably reachable
-STEPS, LR = 500, 0.02
-SHOULDER, ELBOW, HAND = 17, 19, 23
+FOTOGRAMMA = 56
+BRACCIO = [14, 17, 19, 21]             # clavicola, spalla, gomito, polso destri
+SCHIENA = [3, 6, 9]                    # spina: permette all'avatar di chinarsi sul tavolo
+ARTICOLAZIONI = BRACCIO + SCHIENA      # le articolazioni che l'IK puo' ruotare
+LAMBDA_BRACCIO, LAMBDA_SCHIENA = 1e-3, 1e-2   # quanto “costa” cambiare la posa. il corpo usa prima il braccio, e si china solo quando il braccio non basta, come una persona vera.
+PORTATA = 0.9                          # il bersaglio è “comodo” se sta entro il 90% della lunghezza del braccio.
+PASSI, PASSO_ADAM = 500, 0.02          # quante correzioni fa Adam e quanto grande ognuna
+SPALLA, GOMITO, MANO = 17, 19, 23      # numeri delle articolazioni usate per nome più avanti
 
-s = np.load(f"export/{SEQ}_smpl_f{FRAME:03d}.npz")
-loc = np.load(f"export/{SEQ}_localizzazione.npz")
-target, up, table = loc["punto_presa"], loc["normale_tavolo"], loc["punto_tavolo"]
-scale = float(s["smpl_scale"])                                   # scene units per meter
-transl = s["transl"].copy()
-smpl = SMPL(SMPL_PATH)
-betas, glob = torch.from_numpy(s["betas"]).float()[None], torch.from_numpy(s["global_orient"]).float()[None]
-pose0 = torch.from_numpy(s["body_pose"]).float().view(23, 3)     # row j-1 = joint j
-
-
-def joints_in_scene(pose, transl):
-    """24 joints in scene coordinates, as HUGS does: smpl_scale * SMPL + transl."""
-    out = smpl(betas=betas, body_pose=pose.reshape(1, 69), global_orient=glob)
-    return out.joints[0, :24] * scale + torch.from_numpy(transl).float()
+scheletro = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")      # carico il file da articolazioni.py
+loc = np.load(f"export/{SEQ}_localizzazione.npz")                     # carico il file da localizza.py
+bersaglio, su, p_tavolo = loc["punto_presa"], loc["normale_tavolo"], loc["punto_tavolo"] # da localizza py prendo il punto di presa, la normale del tavolo e il punto medio
+scala = float(scheletro["smpl_scale"])                                # unita' della scena per metro
+spostamento = scheletro["transl"].copy()                              # copia dello scheletro per modificarla dopo
+smpl = SMPL(SMPL_PATH)                                                # stesso modello usato in articolazioni.py
+forma = torch.from_numpy(scheletro["betas"]).float()[None]            
+orientamento = torch.from_numpy(scheletro["global_orient"]).float()[None]   # ridefinisco forma e orientamento come in articolazioni.py perchè questi non cambiano durante ik
+posa0 = torch.from_numpy(scheletro["body_pose"]).float().view(23, 3)        # la posa iniziale. .view(23, 3) riorganizza i 69 numeri in una tabella di 23 righe e 3 colonne, una riga per articolazione:
 
 
-# 1. reach: if the target is too far horizontally, move the avatar toward it
-J0 = joints_in_scene(pose0, transl).detach().numpy()
-arm = sum(np.linalg.norm(J0[a] - J0[b]) for a, b in [(17, 19), (19, 21), (21, 23)])
-d = target - J0[SHOULDER]
-below = -(d @ up)                                                # how far the target is below the shoulder
-horizontal = d + below * up
-h = np.linalg.norm(horizontal)
-shift = max(h - REACH * arm, 0) * horizontal / h
-transl = transl + shift
-print(f"arm {100 * arm / scale:.0f} cm; target {100 * below / scale:.0f} cm below the shoulder and "
-      f"{100 * h / scale:.0f} cm away horizontally; avatar moved {100 * np.linalg.norm(shift) / scale:.0f} cm toward it")
+# È lo stesso calcolo di articolazioni.py: SMPL, prime 24 articolazioni, × scala, + spostamento. 
+# Le differenze sono due:
+# è una funzione, perché va chiamata 500 volte nel ciclo dell’IK con pose diverse;
+# resta tutto in PyTorch: niente .detach() né .numpy(). È essenziale, perché PyTorch deve poter seguire il calcolo dalla posa fino alla posizione della mano, e poi calcolare all’indietro il gradiente
+def articolazioni_nella_scena(posa, spostamento):
+    uscita = smpl(betas=forma, body_pose=posa.reshape(1, 69), global_orient=orientamento)
+    return uscita.joints[0, :24] * scala + torch.from_numpy(spostamento).float()
 
-# 2. IK: Adam on the rotations of JOINTS
-rows = torch.tensor([j - 1 for j in JOINTS])
-theta0 = pose0[rows].clone()
-theta = theta0.clone().requires_grad_(True)
-lam = torch.tensor([LAMBDA_SPINE if j in SPINE else LAMBDA_ARM for j in JOINTS])[:, None]
-target_t = torch.from_numpy(target).float()
-opt = torch.optim.Adam([theta], lr=LR)
-for step in range(STEPS):
-    pose = pose0.index_put((rows,), theta)                       # initial pose with the JOINTS rows replaced
-    error = (joints_in_scene(pose, transl)[HAND] - target_t) / scale     # hand - target, in meters
-    loss = (error ** 2).sum() + (lam * (theta - theta0) ** 2).sum()
-    opt.zero_grad()
-    loss.backward()
-    opt.step()
-    if step % 100 == 0:
-        print(f"step {step:3d}: hand {100 * error.norm().item():5.1f} cm from the target")
 
-# 3. result: distance, how much each joint turned, elbow bending direction
-pose = pose0.index_put((rows,), theta).detach()
-J1 = joints_in_scene(pose, transl).detach().numpy()
-print(f"final: hand {100 * np.linalg.norm(J1[HAND] - target) / scale:.1f} cm from the target")
-for j, a, b in zip(JOINTS, theta0.numpy(), pose[rows].numpy()):
-    turn = (Rotation.from_rotvec(a).inv() * Rotation.from_rotvec(b)).magnitude()
-    print(f"joint {j:2d} turned by {np.degrees(turn):5.1f} degrees")
-# the right elbow flexes about its local +y axis: a negative y would mean it bends backwards
-print(f"right elbow rotation (local axis-angle): before {np.round(pose0[ELBOW - 1].numpy(), 2)}, "
-      f"after {np.round(pose[ELBOW - 1].numpy(), 2)}")
-np.savez(f"export/{SEQ}_ik_f{FRAME:03d}.npz", joints=J1, global_orient=s["global_orient"], body_pose=pose.reshape(69).numpy(),
-         betas=s["betas"], transl=transl, smpl_scale=scale, frame=FRAME, target=target, shift=shift)
+# 1. portata: se il bersaglio e' troppo lontano in orizzontale, si avvicina l'avatar
+J0 = articolazioni_nella_scena(posa0, spostamento).detach().numpy()   # calcolo dello scheletro nella posa iniziale
+braccio = sum(np.linalg.norm(J0[a] - J0[b]) for a, b in [(17, 19), (19, 21), (21, 23)])  # calcolo della lunghezza del braccio come somma dei tre segmenti: spalla→gomito, gomito→polso, polso→mano
+d = bersaglio - J0[SPALLA]                      # vettore spalla bersaglio
+sotto = -(d @ su)                               # quanto il bersaglio e' sotto la spalla
+orizzontale = d + sotto * su                    # la parte orizzontale di d: d meno la sua parte verticale
+dist_orizz = np.linalg.norm(orizzontale)
+avvicinamento = max(dist_orizz - PORTATA * braccio, 0) * orizzontale / dist_orizz      # ci dice quanto dobbiamo spostare lavatar per portare il bersaglio al limite della portata comoda.
+spostamento = spostamento + avvicinamento
+print(f"braccio {100 * braccio / scala:.0f} cm; bersaglio {100 * sotto / scala:.0f} cm sotto la spalla e "
+      f"{100 * dist_orizz / scala:.0f} cm lontano in orizzontale; avatar avvicinato di "
+      f"{100 * np.linalg.norm(avvicinamento) / scala:.0f} cm")
 
-# 4. image: skeleton before (yellow) and after (cyan) and target (red) on the photo, and seen from the side
-f = np.load(f"export/{SEQ}_fotogrammi/{FRAME:05d}.npz")
+# 2. IK: Adam sulle rotazioni di ARTICOLAZIONI
+righe = torch.tensor([j - 1 for j in ARTICOLAZIONI])                  # righe associate alle articolazioni che si muovono
+theta0 = posa0[righe].clone()                                         # le 7 rotazioni di partenza, una tabella 7 × 3. Restano fisse: servono come riferimento per il termine “non allontanarti troppo”.
+theta = theta0.clone().requires_grad_(True)                           # le incognite: PyTorch ne segue i calcoli
+lam = torch.tensor([LAMBDA_SCHIENA if j in SCHIENA else LAMBDA_BRACCIO for j in ARTICOLAZIONI])[:, None]        # i lambda delle articolazioni
+bersaglio_t = torch.from_numpy(bersaglio).float()       
+ottimizzatore = torch.optim.Adam([theta], lr=PASSO_ADAM)        # i numeri da ottimizzare sono le theta
+for passo in range(PASSI):
+    posa = posa0.index_put((righe,), theta)                           # posa iniziale con le righe attuali di ARTICOLAZIONI sostituite
+    errore = (articolazioni_nella_scena(posa, spostamento)[MANO] - bersaglio_t) / scala   # mano - bersaglio, in metri
+    perdita = (errore ** 2).sum() + (lam * (theta - theta0) ** 2).sum()     # la perdita è una funzione energia che allo stesso momento vuole minimizzare la distanza² della mano dal bersaglio e Σ λ × (cambio di rotazione)², vuole che le articolazioni non si allontanino dalla posa iniziale.
+    ottimizzatore.zero_grad()                                         # cancella i gradienti del passo prima
+    perdita.backward()                                                # calcola i gradienti
+    ottimizzatore.step()                                              # corregge theta
+    if passo % 100 == 0:        # ogni 100 passi stampa la distanza
+        print(f"passo {passo:3d}: mano a {100 * errore.norm().item():5.1f} cm dal bersaglio")
+
+# 3. risultato: distanza, quanto ha ruotato ogni articolazione, verso della piega del gomito
+posa = posa0.index_put((righe,), theta).detach()                     # quella iniziale con le 7 rotazioni trovate dall’IK
+J1 = articolazioni_nella_scena(posa, spostamento).detach().numpy()   # lo scheletro nella posa finale, in numpy.
+print(f"finale: mano a {100 * np.linalg.norm(J1[MANO] - bersaglio) / scala:.1f} cm dal bersaglio")  # La stampa dà la distanza finale della mano dal bersaglio in cm
+# La posa finale viene rimessa in fila (69 numeri, reshape(69)) e in numpy.
+np.savez(f"export/{SEQ}_ik_f{FOTOGRAMMA:03d}.npz", joints=J1, global_orient=scheletro["global_orient"],
+         body_pose=posa.reshape(69).numpy(), betas=scheletro["betas"], transl=spostamento, smpl_scale=scala,
+         frame=FOTOGRAMMA, target=bersaglio, shift=avvicinamento)
+
+
+
+# controllo di quanto hanno ruotato le articolazioni
+for j, prima, dopo in zip(ARTICOLAZIONI, theta0.numpy(), posa[righe].numpy()):      # zip scorre tre elenchi insieme: a ogni giro dà il numero di un’articolazione, la sua rotazione iniziale e quella finale.
+    rotazione = (Rotation.from_rotvec(prima).inv() * Rotation.from_rotvec(dopo)).magnitude()
+    print(f"articolazione {j:2d} ruotata di {np.degrees(rotazione):5.1f} gradi")
+# il gomito destro si piega attorno al suo asse locale +y: una y negativa vorrebbe dire piegato al contrario
+print(f"rotazione del gomito destro (asse-angolo locale): prima {np.round(posa0[GOMITO - 1].numpy(), 2)}, "
+      f"dopo {np.round(posa[GOMITO - 1].numpy(), 2)}")
+
+# 4. immagine: scheletro prima (giallo) e dopo (ciano) e bersaglio (rosso), sulla foto e visto di lato
+f = np.load(f"export/{SEQ}_fotogrammi/{FOTOGRAMMA:05d}.npz")
 W, H = int(f["cam_image_width"]), int(f["cam_image_height"])
-V = f["cam_world_view_transform"].T                              # world -> camera [R | t]
+V = f["cam_world_view_transform"].T                                   # mondo -> telecamera [R | t]
 fx, fy = W / (2 * np.tan(f["cam_fovx"] / 2)), H / (2 * np.tan(f["cam_fovy"] / 2))
-side = horizontal / h                                            # side view: horizontal toward the target, and up
-parents = smpl.parents.numpy()
-fig, (photo, view) = plt.subplots(1, 2, figsize=(14, 7))
-photo.imshow(f["image"])
-for J, color in [(J0, "yellow"), (J1, "cyan")]:
-    P = np.vstack([J, target]) @ V[:3, :3].T + V[:3, 3]
-    u, v = fx * P[:, 0] / P[:, 2] + W / 2, fy * P[:, 1] / P[:, 2] + H / 2
-    x, y = (J - table) @ side * 100 / scale, (J - table) @ up * 100 / scale
+lato = orizzontale / dist_orizz                                       # vista di lato: orizzontale verso il bersaglio, e su
+padri = smpl.parents.numpy()
+fig, (foto, vista) = plt.subplots(1, 2, figsize=(14, 7))
+foto.imshow(f["image"])
+for J, colore in [(J0, "yellow"), (J1, "cyan")]:
+    P = np.vstack([J, bersaglio]) @ V[:3, :3].T + V[:3, 3]           # mondo -> telecamera
+    u, v = fx * P[:, 0] / P[:, 2] + W / 2, fy * P[:, 1] / P[:, 2] + H / 2   # telecamera -> pixel
+    x, y = (J - p_tavolo) @ lato * 100 / scala, (J - p_tavolo) @ su * 100 / scala   # cm, di lato
     for j in range(1, 24):
-        photo.plot([u[j], u[parents[j]]], [v[j], v[parents[j]]], c=color, lw=2)
-        view.plot([x[j], x[parents[j]]], [y[j], y[parents[j]]], c=color, lw=2)
-photo.scatter(u[24], v[24], s=200, c="red", marker="*", zorder=3)
-photo.set_xlim(u.min() - 150, u.max() + 150)
-photo.set_ylim(v.max() + 80, v.min() - 80)
-photo.axis("off")
-view.scatter((target - table) @ side * 100 / scale, (target - table) @ up * 100 / scale, s=200, c="red", marker="*")
-view.axhline(0, c="gray")
-view.set_aspect("equal")
-view.set_xlabel("cm, horizontal toward the target")
-view.set_ylabel("cm above the table")
+        foto.plot([u[j], u[padri[j]]], [v[j], v[padri[j]]], c=colore, lw=2)
+        vista.plot([x[j], x[padri[j]]], [y[j], y[padri[j]]], c=colore, lw=2)
+foto.scatter(u[24], v[24], s=200, c="red", marker="*", zorder=3)     # l'ultimo punto proiettato e' il bersaglio
+foto.set_xlim(u.min() - 150, u.max() + 150)
+foto.set_ylim(v.max() + 80, v.min() - 80)
+foto.axis("off")
+vista.scatter((bersaglio - p_tavolo) @ lato * 100 / scala, (bersaglio - p_tavolo) @ su * 100 / scala,
+              s=200, c="red", marker="*")
+vista.axhline(0, c="gray")                                            # il piano d'appoggio
+vista.set_aspect("equal")
+vista.set_xlabel("cm, in orizzontale verso il bersaglio")
+vista.set_ylabel("cm sopra il tavolo")
 os.makedirs("output/progetto/trasporto", exist_ok=True)
-plt.savefig(f"output/progetto/trasporto/ik_f{FRAME:03d}.png", bbox_inches="tight", dpi=80)
-print(f"saved export/{SEQ}_ik_f{FRAME:03d}.npz and output/progetto/trasporto/ik_f{FRAME:03d}.png")
+plt.savefig(f"output/progetto/trasporto/ik_f{FOTOGRAMMA:03d}.png", bbox_inches="tight", dpi=80)
+print(f"salvati export/{SEQ}_ik_f{FOTOGRAMMA:03d}.npz e output/progetto/trasporto/ik_f{FOTOGRAMMA:03d}.png")

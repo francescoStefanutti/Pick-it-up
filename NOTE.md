@@ -104,3 +104,11 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Risultati su `lab`: bersaglio 103 cm sotto la spalla e 32 cm in orizzontale (nessuno spostamento); mano a 4,3 cm dal bersaglio; spina 59° + 27° + 19°; gomito quasi dritto ma non piegato al contrario (componente y 0,75 → 0,03).
 - Problemi e soluzioni: nel fotogramma 0 l'oggetto stava alla sinistra della persona e le braccia erano incrociate → fotogramma 56 (oggetto a destra, braccio disteso). Distanza in metri (÷ `smpl_scale`) perché i pesi valgano per qualsiasi scena. **Su `lab` la posa è forzata**: la cassa è sul pavimento e, senza anche e ginocchia, l'avatar arriva giù solo piegando la spina. **`LAMBDA_SPINE` andrà tarato sul nostro video**, con l'oggetto sul tavolo.
 - Prossimo passo: parte 2b, gaussiane della persona nella nuova posa con `_human` e rendering con gsplat.
+
+## 2026-11-15 · Script in italiano e regola sulla lingua
+- Cosa: `articolazioni.py` e `ik.py` tradotti in italiano (docstring, commenti, variabili, stampe), `np.savez` di `ik.py` spostato subito dopo il calcolo di `J1`; `localizza.py` con commenti più estesi e la variabile `centro_persona`. In `CLAUDE.md` la regola nuova: script in italiano, nomi dei campi dei `.npz` in inglese.
+- Perché: poter spiegare ogni riga all'esame.
+- File toccati: `progetto/trasporto/articolazioni.py`, `progetto/trasporto/ik.py`, `progetto/localizzazione/localizza.py`, `CLAUDE.md`.
+- Problemi e soluzioni: la modifica a `localizza.py` era stata fatta nella worktree `~/ml-hugs-conversione` (branch `conversione`, dove `FOTO = 0`): portata su `trasporto` tenendo `FOTO = 56`. Rilanciati i tre script: `lab_smpl_f056.npz`, `lab_localizzazione.npz` e `lab_ik_f056.npz` identici ai precedenti (differenza 0 in ogni campo); mano ancora a 4,3 cm dal bersaglio.
+- Da decidere: i campi salvati da `localizza.py` (`centro`, `punto_presa`, `normale_tavolo`, …) sono in italiano, contro la regola nuova; rinominarli vuol dire cambiare anche la lettura in `ik.py`.
+- Prossimo passo: gradino 2b, gaussiane nella posa dell'IK e rendering.
