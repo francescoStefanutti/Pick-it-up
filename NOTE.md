@@ -146,3 +146,11 @@ verifica durante lo sviluppo: andranno tolti o trasformati nella versione defini
 - File toccati: `progetto/localizzazione/localizza.py`.
 - Problemi e soluzioni: committato su `trasporto` e non su `localizzazione`, perché la versione aggiornata di `localizza.py` (FOTO = 56, commenti, `centro_persona`) esiste solo su `trasporto`. Su `lab`: 1 unità = 11,8 cm (fotogramma 56), rumore del tavolo 1,51 cm; geometria invariata, `ik.py` ancora a 4,3 cm.
 - Prossimo passo: `rimuovi.py` sul branch `rimozione`.
+
+## 2026-11-16 · Animazione, gradino 3a: sequenza delle pose (sequenza.py)
+- Cosa: `progetto/trasporto/sequenza.py` (ambiente `hugs`, solo lo scheletro): posa di presa con l'IK di `ik.py` più un secondo passaggio regolarizzato verso se stesso; avvicinamento con slerp delle rotazioni e tempo addolcito (3s² − 2s³); pausa al contatto; sollevamento di `SOLLEVAMENTO_CM` lungo la normale del tavolo con IK ripetuta, regolarizzata verso la posa di presa. Durate in secondi (`FPS`, `DURATA_AVVICINAMENTO`, `PAUSA`, `DURATA_SOLLEVAMENTO`). Bersaglio = punto di presa spostato verso l'esterno di `MEZZA_MANO_CM` (2 cm) lungo −`avvicinamento`. Salva `export/<SEQ>_sequenza_fNNN.npz` (`pose`, `spostamenti`, `bersagli`, `fasi`, `contatto`, `fps`, `articolazioni`, `rotazioni_mano`, …) e la vista di lato.
+- Perché: le pose dell'animazione finale (avvicinamento, presa, sollevamento); `contatto`, articolazioni e rotazioni della mano serviranno al trasporto.
+- File toccati: `progetto/trasporto/sequenza.py` (nuovo).
+- Risultati su `lab` (FPS = 15 per le prove, 25 nel video finale): 60 pose (30 + 8 + 22), contatto alla posa 29, mano a 0,5 cm dal bersaglio; altezza minima della mano 30,5 cm sopra il tavolo; spostamento massimo della mano tra pose consecutive 3,2 cm (avvicinamento), 0,4 cm tra pausa e sollevamento.
+- Problemi e soluzioni: con la sola IK di `ik.py` (mano a 4 cm) il sollevamento partiva con uno scatto di 3 cm → secondo passaggio di IK. Il gomito destro va oltre il dritto di circa 1° (y = −0,02): accettato; se sul nostro video peggiora, si aggiunge una penalità sulla y negativa del gomito. I mezzi secondi si arrotondano al pari (7,5 → 8 pose).
+- Prossimo passo: gradino 3b, `veste.py`.
