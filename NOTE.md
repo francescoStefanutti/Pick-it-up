@@ -107,3 +107,13 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
   1. sequenza `data/neuman/dataset_neuman/lab/` con collegamenti a tutto il contenuto di `data/neuman/dataset/lab/` tranne `4d_humans`, e `4d_humans` → `../../dataset/lab/4d_humans_neuman`;
   2. due addestramenti con lo stesso comando, per un confronto alla pari: `python main.py --cfg_file cfg_files/release/neuman/hugs_human_scene.yaml dataset.seq=lab train.anim_interval=100000` (dati veri) e lo stesso con `dataset.seq=../dataset_neuman/lab` (dati convertiti; il nome finale resta `lab`, quindi `mocap_path` funziona senza toccare HUGS);
   3. valutazione di entrambi con `python scripts/evaluate.py -o <cartella dell'addestramento>` e confronto di PSNR/SSIM/LPIPS (immagine intera e solo persona) tra loro e con il modello pre-addestrato (26,0 / 0,92 / 0,07 e 18,8 / 0,76 / 0,15); per le metriche "solo persona" usare le stesse maschere per i due modelli.
+
+## 2026-11-16 · Addestramento completo su lab con i dati convertiti: interrotto per memoria
+- Cosa: lanciato in `tmux` (sessione `addestramento`) `main.py` con `dataset.seq=../dataset_neuman/lab`, `train.anim_interval=100000`, `train.save_ckpt_interval=5000`, `exp_name=dati_neuman`; fermato al passo 3540 di 14.999, nessun checkpoint (il primo era al 5000).
+- Perché: provare la conversione con un addestramento vero.
+- File toccati: nessuno (solo `output/`, ignorato da git).
+- Risultati: validazione al passo 3000 con i dati convertiti: immagine intera PSNR 25,26 / SSIM 0,89 / LPIPS 0,10; persona 18,83 / 0,74 / 0,20 (pre-addestrato con dati veri a 15.000 passi: 26,0 / 0,92 / 0,07 e 18,8 / 0,76 / 0,15). La conversione sembra funzionare.
+- Problemi e soluzioni: ~3,4 passi/s fino al passo ~3200, poi 6,4 s per passo (stima 20 h). La scena era a 1,2–1,4 milioni di gaussiane e da 3000 cresce anche la persona: GPU 7,3 GB su 8 e BAR1 piena → la memoria della scheda finisce e il driver di Windows usa la RAM del sistema invece di dare errore. Va rilanciato con un limite alle gaussiane, lo stesso anche per il confronto con i dati veri.
+- Prossimo passo: rilancio da `~/ml-hugs-conversione`, ambiente `hugs`, in `tmux`:
+  `python -u main.py --cfg_file cfg_files/release/neuman/hugs_human_scene.yaml --cfg_id 0 dataset.seq=../dataset_neuman/lab train.anim_interval=100000 train.save_ckpt_interval=5000 scene.max_n_gaussians=1000000 human.max_n_gaussians=262144 exp_name=dati_neuman_limite 2>&1 | tee output/addestramento_dati_neuman_limite.log`
+  e controllare che resti sopra ~3 passi/s dopo il passo 3200.
