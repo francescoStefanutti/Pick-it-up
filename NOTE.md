@@ -162,3 +162,11 @@ verifica durante lo sviluppo: andranno tolti o trasformati nella versione defini
 - Risultati su `lab`: 60 pose in 48 s, 1,7 GB. La posa 0 è identica alla persona esportata del fotogramma 56 (differenza 0).
 - Problemi e soluzioni: nessuno.
 - Prossimo passo: gradino 3c, `video.py`.
+
+## 2026-11-16 · Animazione, gradino 3c: video (video.py)
+- Cosa: `progetto/trasporto/video.py` (ambiente `cv`): per ogni posa la persona di `veste.py` più la scena (`SCENA`, costante), disegnate con `render` dalla telecamera del fotogramma `VISTA`; immagini ritagliate a dimensioni pari e unite con `ffmpeg` (`libx264`, `-pix_fmt yuv420p`) in `output/progetto/trasporto/animazione_<SEQ>_fNNN_vistaNNN.mp4`.
+- Perché: il prodotto finale è l'animazione.
+- File toccati: `progetto/trasporto/video.py` (nuovo).
+- Risultati su `lab`: 60 immagini, 4,0 s a 15 fps, 1276 × 716; l'avatar si china, tocca la cassa, solleva la mano di 20 cm; nessuno strappo visibile nelle gaussiane.
+- Problemi e soluzioni: altezza 717 dispari → ritaglio di un pixel. La cassa resta ferma: manca il trasporto. Per il video finale `FPS = 25` in `sequenza.py`, poi rilanciare `sequenza.py`, `veste.py`, `video.py`.
+- Prossimo passo: trasporto dell'oggetto con la mano (μ → Rμ + t, Σ → RΣRᵀ dal contatto), con `SCENA` = scena senza oggetto.
