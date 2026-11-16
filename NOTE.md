@@ -154,3 +154,11 @@ verifica durante lo sviluppo: andranno tolti o trasformati nella versione defini
 - Risultati su `lab` (FPS = 15 per le prove, 25 nel video finale): 60 pose (30 + 8 + 22), contatto alla posa 29, mano a 0,5 cm dal bersaglio; altezza minima della mano 30,5 cm sopra il tavolo; spostamento massimo della mano tra pose consecutive 3,2 cm (avvicinamento), 0,4 cm tra pausa e sollevamento.
 - Problemi e soluzioni: con la sola IK di `ik.py` (mano a 4 cm) il sollevamento partiva con uno scatto di 3 cm → secondo passaggio di IK. Il gomito destro va oltre il dritto di circa 1° (y = −0,02): accettato; se sul nostro video peggiora, si aggiunge una penalità sulla y negativa del gomito. I mezzi secondi si arrotondano al pari (7,5 → 8 pose).
 - Prossimo passo: gradino 3b, `veste.py`.
+
+## 2026-11-16 · Animazione, gradino 3b: gaussiane per ogni posa (veste.py)
+- Cosa: `progetto/trasporto/veste.py` (ambiente `hugs`): carica HUGS una volta, legge una volta i dati del fotogramma con `_frame_data` e per ogni posa di `export/<SEQ>_sequenza_fNNN.npz` sostituisce posa e spostamento e chiama `_human`; salva `export/<SEQ>_sequenza_fNNN/PPP.npz` con `human_*` (solo colore base) e `cam_*`.
+- Perché: è la versione definitiva di `presa.py` (una posa → tutte le pose), come da promemoria per la consegna.
+- File toccati: `progetto/trasporto/veste.py` (nuovo).
+- Risultati su `lab`: 60 pose in 48 s, 1,7 GB. La posa 0 è identica alla persona esportata del fotogramma 56 (differenza 0).
+- Problemi e soluzioni: nessuno.
+- Prossimo passo: gradino 3c, `video.py`.
