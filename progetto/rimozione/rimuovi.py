@@ -1,0 +1,92 @@
+"""
+rimuovi.py - toglie l'oggetto dalla scena e segna la zona da riempire (rimozione, primo gradino).
+
+Ingressi: la scena (export/<SEQ>_scena.npz), la selezione (un vero/falso per ogni gaussiana della scena) e la
+localizzazione (export/<SEQ>_localizzazione.npz: scatola orientata dell'oggetto, piano del tavolo, rumore del
+piano e scala in cm). Ogni gaussiana si descrive rispetto all'oggetto: coordinate nella scatola (lungo, corto, su)
+e altezza sul tavolo.
+  a. via le gaussiane selezionate;
+  b. via anche quelle non selezionate dentro la scatola allargata e sopra lo strato del tavolo: pezzi persi dal
+     voto (bordi, ombre sospese);
+  c. zona da riempire = il volume della scatola allargata, dallo strato del tavolo fino alla cima. Dopo a e b dentro
+     restano solo le gaussiane dello strato del tavolo: si segnano, perche' riempi.py le sostituira' con il tavolo
+     vuoto, e si salvano i limiti del volume.
+Margine in cm (i percentili 2-98 di localizza.py tagliano un po' i bordi, il margine li copre) e strato del tavolo
+dal rumore del piano: nessun valore tarato su una scena precisa.
+
+Uso (ambiente cv, dalla cartella ml-hugs), dopo localizza.py:
+    python -m progetto.rimozione.rimuovi
+"""
+import os
+
+import matplotlib.pyplot as plt
+import numpy as np
+import torch
+
+from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, render
+
+SEQ = "lab"
+MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto
+N_SIGMA = 2.0              # spessore dello strato del tavolo: N_SIGMA volte il rumore del piano, sopra e sotto
+VISTE = [0, 58]            # fotogrammi delle due telecamere di controllo
+BIANCO = torch.ones(3, device="cuda")
+
+scena = np.load(f"export/{SEQ}_scena.npz")
+scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")       # poi sara' la selezione di Ludovica
+loc = np.load(f"export/{SEQ}_localizzazione.npz")
+centro, assi, dimensioni = loc["centro_scatola"], loc["assi"], loc["dimensioni"]
+normale, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]
+cm_per_unita = float(loc["cm_per_unita"])
+margine = MARGINE_CM / cm_per_unita                           # in unita' della scena
+spessore = N_SIGMA * float(loc["dispersione_tavolo"])
+
+# ogni gaussiana rispetto all'oggetto
+xyz = scena["scene_xyz"]
+q = (xyz - centro) @ assi                       # coordinate nella scatola: colonne lungo, corto, su
+h = (xyz - p_tavolo) @ normale                  # altezza sul piano del tavolo
+mezze = dimensioni[:2] / 2 + margine            # mezze dimensioni orizzontali della scatola allargata
+cima = dimensioni[2] + margine                  # dimensioni[2] = altezza dell'oggetto dal tavolo alla cima
+impronta = (np.abs(q[:, 0]) <= mezze[0]) & (np.abs(q[:, 1]) <= mezze[1])   # sopra o sotto la base allargata
+
+a = scelti                                                          # selezionate
+b = ~scelti & impronta & (h > spessore) & (h < cima)                # perse dal voto, sopra lo strato del tavolo
+tolte = a | b
+c = ~tolte & impronta & (np.abs(h) <= spessore)                     # strato del tavolo sotto l'oggetto
+resta = ~tolte
+print(f"margine {MARGINE_CM:.1f} cm, strato del tavolo +/- {spessore * cm_per_unita:.2f} cm\n"
+      f"a. selezionate tolte: {a.sum()}\nb. non selezionate tolte (nella scatola allargata): {b.sum()}\n"
+      f"c. gaussiane del tavolo nella zona da riempire: {c.sum()}\nrestano {resta.sum()} gaussiane su {len(xyz)}")
+
+# scena senza oggetto con gli stessi campi di <SEQ>_scena.npz (la legge render_gsplat), e la zona da riempire
+np.savez(f"export/{SEQ}_scena_senza_oggetto.npz",
+         **{k: scena[k][resta] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
+np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,
+         assi=assi, mezze_dimensioni=mezze, fondo=-spessore, cima=cima, normale_tavolo=normale,
+         punto_tavolo=p_tavolo, margine=margine, spessore=spessore, cm_per_unita=cm_per_unita)
+
+# controllo: prima e dopo da due telecamere, con il contorno della zona (impronta allargata sul tavolo)
+prima = gaussians_from_npz(scena, "scene")
+dopo = gaussians_from_npz(np.load(f"export/{SEQ}_scena_senza_oggetto.npz"), "scene")
+sul_tavolo = centro - ((centro - p_tavolo) @ normale) * normale                # centro della base, sul piano
+angoli = np.array([sul_tavolo + s0 * mezze[0] * assi[:, 0] + s1 * mezze[1] * assi[:, 1]
+                   for s0, s1 in [(1, 1), (1, -1), (-1, -1), (-1, 1), (1, 1)]])   # rettangolo chiuso
+fig, riquadri = plt.subplots(2, 2, figsize=(12, 9))
+for riga, vista in zip(riquadri, VISTE):
+    cam = camera_from_npz(np.load(f"export/{SEQ}_fotogrammi/{vista:05d}.npz"))
+    V, K = cam["viewmat"].cpu().numpy(), cam["K"].cpu().numpy()
+    p = angoli @ V[:3, :3].T + V[:3, 3]                                      # mondo -> telecamera
+    u = K[0, 0] * p[:, 0] / p[:, 2] + K[0, 2] - 0.5                          # telecamera -> pixel (-0.5: da gsplat
+    v = K[1, 1] * p[:, 1] / p[:, 2] + K[1, 2] - 0.5                          # a matplotlib, centro del pixel)
+    larghezza = max(np.ptp(u), np.ptp(v))
+    for riquadro, gaussiane, titolo in zip(riga, [prima, dopo], ["prima", "dopo la rimozione"]):
+        immagine, _, _ = render([gaussiane], cam, BIANCO, 0)
+        riquadro.imshow(immagine.cpu().numpy())
+        riquadro.plot(u, v, c="magenta", lw=2)
+        riquadro.set_xlim(u.min() - larghezza, u.max() + larghezza)
+        riquadro.set_ylim(v.max() + larghezza, v.min() - 1.5 * larghezza)
+        riquadro.set_title(f"fotogramma {vista}: {titolo}")
+        riquadro.axis("off")
+os.makedirs("output/progetto/rimozione", exist_ok=True)
+plt.savefig(f"output/progetto/rimozione/rimozione_{SEQ}.png", bbox_inches="tight", dpi=80)
+print(f"salvati export/{SEQ}_scena_senza_oggetto.npz, export/{SEQ}_zona_da_riempire.npz "
+      f"e output/progetto/rimozione/rimozione_{SEQ}.png")

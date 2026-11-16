@@ -146,3 +146,11 @@ verifica durante lo sviluppo: andranno tolti o trasformati nella versione defini
 - File toccati: `progetto/localizzazione/localizza.py`.
 - Problemi e soluzioni: committato su `trasporto` e non su `localizzazione`, perché la versione aggiornata di `localizza.py` (FOTO = 56, commenti, `centro_persona`) esiste solo su `trasporto`. Su `lab`: 1 unità = 11,8 cm (fotogramma 56), rumore del tavolo 1,51 cm; geometria invariata, `ik.py` ancora a 4,3 cm.
 - Prossimo passo: `rimuovi.py` sul branch `rimozione`.
+
+## 2026-11-16 · Rimozione dell'oggetto (rimuovi.py)
+- Cosa: `progetto/rimozione/rimuovi.py` (ambiente `cv`): (a) via le gaussiane selezionate; (b) via le non selezionate dentro la scatola di `localizza.py` allargata di `MARGINE_CM` (3 cm per lato e in alto) e sopra lo strato del tavolo; (c) zona da riempire = volume della scatola allargata dallo strato del tavolo (± `N_SIGMA` = 2 volte il rumore del piano) alla cima. Salva `export/<SEQ>_scena_senza_oggetto.npz` (campi `scene_*`, la legge `render_gsplat`) ed `export/<SEQ>_zona_da_riempire.npz` (gaussiane del tavolo da sostituire, gaussiane tolte, limiti del volume, scala); immagine prima/dopo da due telecamere con il contorno della zona.
+- Perché: togliere l'oggetto e preparare il riempimento con la ripresa del tavolo vuoto.
+- File toccati: `progetto/rimozione/rimuovi.py` (nuovo).
+- Risultati su `lab`: margine 3 cm, strato ±3,0 cm; tolte 4302 (a) + 6317 (b); 10463 gaussiane del pavimento da sostituire.
+- Problemi e soluzioni: prima versione con margine in percentuale e strato relativo all'altezza dell'oggetto, tarati male per oggetti piccoli su un tavolo → margine in cm, strato dal rumore del piano, zona come volume. Dove c'era la cassa resta una macchia: gaussiane dietro la cassa, fuori dalla scatola, mai viste dalle telecamere. È un problema di riprese: sul nostro video gireremo tutto intorno al tavolo. La scatola di `lab` è spostata verso il rotolo per colpa della selezione provvisoria.
+- Prossimo passo: `riempi.py`, con la ripresa del tavolo vuoto allineata.
