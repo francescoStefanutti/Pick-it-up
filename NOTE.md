@@ -127,3 +127,15 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Risultati: parametri del fotogramma di HUGS identici a quelli di `articolazioni.py` (differenza 0); 13.670 gaussiane cucite a mano e polso destri, il loro centro a 3,2 cm dal punto di presa e a 1,9 cm dalla mano dello scheletro (la più vicina a 0,2 cm). Nell'immagine l'avatar si china e tocca la cassa da entrambe le telecamere, senza deformazioni evidenti.
 - Problemi e soluzioni: nessuno. Il fotogramma 84 è quello esportato che vede la persona del 56 dalla direzione più diversa (14°): in `lab` la telecamera ruota più che spostarsi.
 - Prossimo passo: gradino 3, animazione (dalla posa iniziale a quella di presa, poi sollevamento).
+
+## Da sistemare prima della consegna
+Il prodotto finale è l'animazione: l'avatar si avvicina, prende l'oggetto e lo solleva, mentre il tavolo sotto
+l'oggetto è ricostruito. Ogni script va pensato per quello. Alcuni script, o parti di script, servono solo come
+verifica durante lo sviluppo: andranno tolti o trasformati nella versione definitiva (per ora non si tocca niente).
+- `progetto/neuman/confronta_conversione.py`: solo confronto con i dati originali di NeuMan.
+- `progetto/trasporto/disegna_presa.py`: controllo con un'immagine ferma della posa di presa; la sua logica di disegno
+  (persona + scena con `render`) verrà riusata in `video.py`.
+- `progetto/trasporto/presa.py`: oggi riveste una sola posa; nell'animazione dovrà rivestire tutte le pose di una
+  sequenza, caricando HUGS una sola volta e salvando un `.npz` per posa.
+- Controlli dentro gli script (differenza dei parametri e controllo della mano in `presa.py`, immagini di controllo in
+  `articolazioni.py`, `ik.py`, `localizza.py`): da tenere finché sviluppiamo, poi da valutare uno per uno.
