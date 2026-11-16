@@ -139,3 +139,10 @@ verifica durante lo sviluppo: andranno tolti o trasformati nella versione defini
   sequenza, caricando HUGS una sola volta e salvando un `.npz` per posa.
 - Controlli dentro gli script (differenza dei parametri e controllo della mano in `presa.py`, immagini di controllo in
   `articolazioni.py`, `ik.py`, `localizza.py`): da tenere finché sviluppiamo, poi da valutare uno per uno.
+
+## 2026-11-16 · localizza.py: scala da smpl_scale e rumore del tavolo
+- Cosa: tolto `CM_PER_UNITA = 12` scritto a mano: la scala si calcola da `smpl_scale` del fotogramma `FOTO` (`100 / scala`, come in `articolazioni.py`). `localizza.py` salva anche `cm_per_unita` e `dispersione_tavolo` (deviazione standard della distanza dal piano delle gaussiane del tavolo trovate dal RANSAC) in `export/<SEQ>_localizzazione.npz`.
+- Perché: niente valori tarati su `lab`; `rimuovi.py` e gli script successivi prendono scala e rumore del piano da qui.
+- File toccati: `progetto/localizzazione/localizza.py`.
+- Problemi e soluzioni: committato su `trasporto` e non su `localizzazione`, perché la versione aggiornata di `localizza.py` (FOTO = 56, commenti, `centro_persona`) esiste solo su `trasporto`. Su `lab`: 1 unità = 11,8 cm (fotogramma 56), rumore del tavolo 1,51 cm; geometria invariata, `ik.py` ancora a 4,3 cm.
+- Prossimo passo: `rimuovi.py` sul branch `rimozione`.

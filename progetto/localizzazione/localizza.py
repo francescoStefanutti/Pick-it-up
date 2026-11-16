@@ -24,8 +24,11 @@ import torch
 from progetto.comune.render_gsplat import camera_from_npz, covariances
 
 SEQ = "lab"                
-CM_PER_UNITA = 12          # scala di lab: circa 12 cm per unita', sarà da cambiare per nostro video
 FOTO = 56                  # fotogramma di riferimento che serve per la posizione della persona e per il disegno di controllo
+
+# scala della scena dal fotogramma FOTO, come in articolazioni.py: SMPL e' in metri, smpl_scale li porta in unita' della scena
+scala = float(np.load(f"data/neuman/dataset/{SEQ}/4d_humans/smpl_optimized_aligned_scale.npz")["scale"][FOTO])
+cm_per_unita = 100 / scala
 
 scena = np.load(f"export/{SEQ}_scena.npz")      # file con tutte le guassiane che viene da export_scene
 scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")   # una voce vero/falso per ogni gaussiana della scena, in questo caso viene dal file selezione scatola ma sarà sostituito dal file che viene dagli script voto
@@ -84,6 +87,7 @@ p_tavolo = cand[migliori].mean(axis=0)                             # baricentro
 normale = np.linalg.svd(cand[migliori] - p_tavolo, full_matrices=False)[2][-1]    # svd per calcolare direzione di minima dispersione, cioè la  del tavolo
 if normale @ su_tel < 0:
     normale = -normale                                             # si orienta la normale verso l'alto
+dispersione_tavolo = np.std((cand[migliori] - p_tavolo) @ normale)  # quanto le gaussiane del tavolo si scostano dal piano (rumore), serve a rimuovi.py
 
 # B4. via le gaussiane dell'oggetto che stanno sul tavolo o sotto
 tieni &= (xyz - p_tavolo) @ normale > 2 * tol           # il prodotto scalare mi dice se una gaussiana sta sopra o sotto il tavolo. tengo solo quelle più in alto di due volte la tolleranza
@@ -132,10 +136,12 @@ else:
 punto_presa = centro_scatola + t * verso                                    # calcolo punto preciso dove avviene la presa
 avvicinamento = -verso                                                      # la direzione con cui la manoa arriva verso l’oggetto. Servirà per l’animazione
 
-print("centro:", np.round(centro_scatola, 2), " dimensioni (cm):", np.round(dimensioni * CM_PER_UNITA),
-      " punto di presa:", np.round(punto_presa, 2))
+print("centro:", np.round(centro_scatola, 2), " dimensioni (cm):", np.round(dimensioni * cm_per_unita),
+      " punto di presa:", np.round(punto_presa, 2),
+      f" scala: 1 unita' = {cm_per_unita:.1f} cm; rumore del tavolo: {dispersione_tavolo * cm_per_unita:.2f} cm")
 np.savez(f"export/{SEQ}_localizzazione.npz", centro=centro, centro_scatola=centro_scatola, assi=assi,
          dimensioni=dimensioni, normale_tavolo=normale, punto_tavolo=p_tavolo,
+         cm_per_unita=cm_per_unita, dispersione_tavolo=dispersione_tavolo,
          punto_presa=punto_presa, avvicinamento=avvicinamento)
 
 # ---------------------------------------------------------------------------------------------
