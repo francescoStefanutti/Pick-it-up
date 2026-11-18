@@ -19,6 +19,8 @@ a single canonical body and does not optimize betas.
 Usage (environment `hugs`, from the ml-hugs folder):
     python -m progetto.neuman.neuman_a_hugs
 If 4d_humans/ already exists (as in lab), the output goes to 4d_humans_neuman/ and the real files are kept.
+EXCLUDED_FRAMES are written to 4d_humans/excluded_frames.txt: hugs/datasets/neuman.py (our change) drops them
+from the training and validation splits.
 """
 import os
 
@@ -31,7 +33,8 @@ from scipy.spatial.transform import Rotation
 from hugs.cfg.constants import SMPL_PATH
 from hugs.models.modules.smpl_layer import SMPL
 
-SEQ = "lab"
+SEQ = "stanza"
+EXCLUDED_FRAMES = list(range(74, 85))   # stanza: legs hidden by the table, scale 11-20% too small
 
 d = f"data/neuman/dataset/{SEQ}"
 out = f"{d}/4d_humans_neuman" if os.path.exists(f"{d}/4d_humans") else f"{d}/4d_humans"
@@ -78,3 +81,5 @@ print(f"betas: NeuMan's change by up to {np.abs(all_betas - betas).max():.2f} fr
 print(f"scale (meters -> scene units): {min(scale):.3f} - {max(scale):.3f}; "
       f"largest difference between the singular values of M: {100 * not_similar:.4f}%")
 print(f"masks written: {len(os.listdir(f'{out}/sam_segmentations'))}")
+np.savetxt(f"{out}/excluded_frames.txt", np.array(EXCLUDED_FRAMES, int), fmt="%d")
+print(f"excluded from HUGS training and validation: {EXCLUDED_FRAMES}")

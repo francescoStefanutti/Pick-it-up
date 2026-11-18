@@ -117,3 +117,67 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Prossimo passo: rilancio da `~/ml-hugs-conversione`, ambiente `hugs`, in `tmux`:
   `python -u main.py --cfg_file cfg_files/release/neuman/hugs_human_scene.yaml --cfg_id 0 dataset.seq=../dataset_neuman/lab train.anim_interval=100000 train.save_ckpt_interval=5000 scene.max_n_gaussians=1000000 human.max_n_gaussians=262144 exp_name=dati_neuman_limite 2>&1 | tee output/addestramento_dati_neuman_limite.log`
   e controllare che resti sopra ~3 passi/s dopo il passo 3200.
+
+## Misure della scena stanza (17 novembre)
+Prese con il metro sul tavolo della scena `stanza` (video principale e tavolo vuoto).
+- Riferimento: angolo in basso a destra del tavolo, visto dal lato dove sta la persona. x = distanza dal bordo
+  corto destro (verso sinistra), y = distanza dal bordo lungo vicino alla persona (verso l'interno).
+  Distanze misurate **al centro** degli oggetti.
+- Tavolo: 130 cm (lunghezza) × 85 cm (larghezza, **da rimisurare**: dal modello risulta circa 65 cm). Altezza dal
+  pavimento: **da misurare**.
+
+| Oggetto | x (cm) | y (cm) | Dimensioni (cm) |
+|---|---|---|---|
+| 1. libro | 27,5 | 33,5 | 12,7 × 4,6 × 19,5 (in piedi, alto 19,5) |
+| 2. rotolo | 67,5 | 32,5 | diametro 15, altezza 19,5 |
+| 3. powerbank | 99,5 | 30,5 | 15,5 × 2 × 7,2 |
+
+- Quale oggetto è quale: riconosciuto nei fotogrammi del momento fermo finale (`raw_720p/00112`–`00123`). La
+  telecamera guarda il tavolo dal lato corto; la persona sta sul lato lungo, guarda verso il tavolo e ha la destra
+  verso la telecamera, quindi il bordo corto destro è quello vicino alla telecamera. Dal più vicino al più lontano:
+  libro (blu scuro, in piedi), rotolo bianco, powerbank (nero, in piedi, mezzo nascosto dietro il rotolo).
+- Da confermare: quale lato del powerbank è l'altezza (nei fotogrammi finali sembra in piedi, quindi alto 15,5).
+- **Controllo della scala con il metro (18 novembre)**, sul modello COLMAP di NeuMan con 2,39 unità per metro (mediana
+  del passo 9): piano del tavolo dai punti densi (profondità di COLMAP ogni 3 fotogrammi, persona esclusa, entro 0,03
+  unità dal piano), griglia di 2 cm, componente più grande, percentili 1–99.
+  Lunghezza 2,98 unità = **125 cm** (metro 130, −4%); larghezza 1,50 unità = **63 cm** (metro 85: misura da rifare);
+  altezza dal pavimento 1,72 unità = **72 cm**; powerbank–rotolo ≈ 34 cm (metro 32), powerbank dal bordo corto ≈ 31
+  cm (metro 30,5). Rotolo e powerbank risultano a 31–35 cm da entrambi i bordi lunghi: il piano è largo circa 65 cm.
+  Scala tenuta: **2,39 unità per metro** (1 unità ≈ 42 cm).
+
+## 2026-11-18 · Preprocessing NeuMan di stanza sulla VM (T4)
+- Cosa: VM `neuman-t4` (europe-west4-c, n1-standard-4, T4 16 GB, disco 200 GB, ~0,59 $/h), Docker + toolkit NVIDIA,
+  immagine `neuman` dal nostro Dockerfile (1 h 26 min, 51 GB). NeuMan sui 124 fotogrammi di `stanza` senza il passo 7
+  (profondità monoculare: `res101.pth` non si scarica più); COLMAP sparso congiunto principale + tavolo vuoto.
+- Perché: il preprocessing di NeuMan richiede CUDA 10.2, che non gira sulla 4060.
+- File toccati: `progetto/neuman/Dockerfile` (+ `Dockerfile.diff`), `export_alignment.py` + `export_alignment.diff`
+  (nuovi), `smpl.diff` (nuovo).
+- Problemi e soluzioni:
+  1. detectron2 compilato senza CUDA (in `docker build` non c'è GPU) → `FORCE_CUDA=1`, `TORCH_CUDA_ARCH_LIST` e
+     `CUDA_ARCHS` di COLMAP fissati a 6.1;7.0;7.5;
+  2. ROMP si fermava: numpy 1.24 non ha più `np.int` → `numpy<1.24` nell'ambiente `ROMP`;
+  3. passo 9: `segment_plane` prendeva una parete (19 volte su 20) → `export_alignment.py` modificato: piano
+     orizzontale più basso tra 8 estratti; nel fotogramma 77 ROMP trova due persone → si tiene quella con più
+     articolazioni nella maschera;
+  4. passo 10: SMPL 1.1.0 ha 300 componenti di forma, NeuMan ne usa 10 → `models/smpl.py` tiene le prime 10
+     (in git solo il diff, per la licenza);
+  5. errore mio: la catena automatica cercava "Bad reconstruction" anche nei comandi stampati e si è fermata per
+     2 ore → `grep -x`.
+- Risultati: un modello COLMAP con tutte le 124 immagini; persona trovata in tutti i fotogrammi (maschere buone);
+  scala 1,91–2,62, mediana 2,39 unità per metro; **fotogrammi 74–84 sbagliati** (solo le gambe dietro il tavolo,
+  scala 11–20% troppo piccola); COLMAP congiunto: 238/238 immagini, 2 telecamere, errore 1,13 px.
+  Sul PC: `data/neuman/dataset/stanza/` (2,4 GB), `stanza_congiunto/sparse/0/`, `stanza_log_vm/` (log e script).
+- Prossimo passo: addestrare HUGS su `stanza` sulla stessa VM.
+
+## 2026-11-18 · HUGS su stanza: fotogrammi esclusi e rami in neuman.py
+- Cosa: `neuman_a_hugs.py` con `SEQ = "stanza"` e `EXCLUDED_FRAMES = 74–84`, scritti in
+  `4d_humans/excluded_frames.txt`; `hugs/datasets/neuman.py` li toglie da addestramento e validazione se il file c'è
+  (addestramento 99 → 90 fotogrammi, validazione 12, invariata). Rami `stanza` in `mocap_path` (ChaCha come `lab`),
+  `alignment` (asse verticale di AMASS sulla normale del pavimento, scala 2,39, avatar sotto il bacino della
+  persona del fotogramma 120) e `rendering_caps` (orbita di ~17 cm attorno al fotogramma 120).
+- Perché: HUGS crea sempre il dataset di animazione e conosce solo le sei sequenze di NeuMan; i fotogrammi 74–84
+  hanno SMPL nel posto sbagliato.
+- File toccati: `progetto/neuman/neuman_a_hugs.py`, `hugs/datasets/neuman.py` (modifica a HUGS, in `CLAUDE.md`).
+- Problemi e soluzioni: rilanciando `neuman_a_hugs.py`, siccome `4d_humans/` esisteva già, ha scritto in
+  `4d_humans_neuman/` (regola pensata per `lab`): file identici, spostato `excluded_frames.txt` e cancellata la copia.
+- Prossimo passo: ambiente `hugs` sulla VM, prova corta, addestramento completo.

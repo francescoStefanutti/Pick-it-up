@@ -82,6 +82,8 @@ def mocap_path(scene_name):
         return './data/SFU/0007/0007_Cartwheel001_poses.npz', 200, 1000, 8
     elif os.path.basename(scene_name) == 'lab': # and opt.motion_name == 'chacha':
         return './data/SFU/0008/0008_ChaCha001_poses.npz', 0, 1000, 4
+    elif os.path.basename(scene_name) == 'stanza':   # modifica del gruppo, come lab
+        return './data/SFU/0008/0008_ChaCha001_poses.npz', 0, 1000, 4
     else:
         raise ValueError('Define new elif branch')
 
@@ -111,6 +113,10 @@ def alignment(scene_name, motion_name=None):
         manual_trans = np.array([5.76, 3.03, 11.69])
         manual_rot = np.array([90.4, -4.2, -1.8]) / 180 * np.pi
         manual_scale = 3.0
+    elif os.path.basename(scene_name) == 'stanza':   # modifica del gruppo: AMASS (z in alto, metri) sul pavimento
+        manual_trans = np.array([-1.14, 3.48, -0.34])
+        manual_rot = np.array([105.1, 0.9, -2.2]) / 180 * np.pi
+        manual_scale = 2.39
     else:
         manual_trans = np.array([0, 0, 0])
         manual_rot = np.array([0, 0, 0]) / 180 * np.pi
@@ -177,6 +183,15 @@ def rendering_caps(scene_name, nframes, scene):
             temp.cam_pose.camera_center_in_world = temp.cam_pose.camera_center_in_world + x_offset + y_offset
             temp.cam_pose.camera_center_in_world += temp.cam_pose.forward * 0.2
             dummy_caps.append(temp)
+    elif os.path.basename(scene_name) == 'stanza':   # modifica del gruppo: orbita piccola attorno al fotogramma 120
+        dummy_caps = []
+        start_id = 120
+        for i in range(nframes):
+            temp = copy.deepcopy(scene.captures[start_id])
+            x_offset = temp.cam_pose.right * 0.4 * np.cos(i / nframes * 2 * np.pi)
+            y_offset = temp.cam_pose.up * 0.01 * np.sin(i / nframes * 2 * np.pi)
+            temp.cam_pose.camera_center_in_world = temp.cam_pose.camera_center_in_world + x_offset + y_offset
+            dummy_caps.append(temp)
     return dummy_caps
 
 
@@ -225,7 +240,13 @@ class NeumanDataset(torch.utils.data.Dataset):
             scene.captures = caps
         else:
             self.train_split, _, self.val_split = get_data_splits(scene)
-        
+            # Modifica del gruppo: fotogrammi da non usare, scritti da progetto/neuman/neuman_a_hugs.py
+            excluded_path = f'{dataset_path}/4d_humans/excluded_frames.txt'
+            if os.path.exists(excluded_path):
+                excluded = set(np.loadtxt(excluded_path, dtype=int).reshape(-1).tolist())
+                self.train_split = [i for i in self.train_split if i not in excluded]
+                self.val_split = [i for i in self.val_split if i not in excluded]
+
         self.scene = scene
         
         pcd_xyz = self.scene.point_cloud[:, :3]

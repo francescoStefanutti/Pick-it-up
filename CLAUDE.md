@@ -77,7 +77,10 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 ## Dati presenti
 
 - `data/smpl/`: `SMPL_NEUTRAL.pkl`, `SMPL_MALE.pkl`, `SMPL_FEMALE.pkl` (versione 1.1.0) e `smpl_uv.obj`.
-- `data/neuman/dataset/`: bike, citron, jogging, lab, parkinglot, seattle.
+- `data/neuman/dataset/`: bike, citron, jogging, lab, parkinglot, seattle; **`stanza`** (il nostro video, NeuMan fatto
+  sulla VM il 18 novembre, `4d_humans/` da `neuman_a_hugs.py` con `excluded_frames.txt` = 74–84), `stanza_congiunto/sparse/0/`
+  (COLMAP di principale + tavolo vuoto, 238 immagini, 2 telecamere), `stanza_log_vm/` (log e script della VM).
+  Scala di `stanza`: 2,39 unità per metro (1 unità ≈ 42 cm), da `smpl_scale` per fotogramma.
 - `data/SFU/`, `data/MPI_mosh/`: sequenze AMASS per le animazioni.
 - `output/pretrained_models/<seq>/`: `human_final.pth`, `scene_final.pth`, `config_train.yaml`.
 
@@ -88,6 +91,8 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 2. `output/pretrained_models/lab/config_train.yaml`: `human.name` da `hugs_triplane` (nome interno) a `hugs_trimlp`.
    Va fatto anche per le altre sequenze se le usiamo. (Non tracciato da git; copia in `.bak`.)
 3. Installato `ffmpeg` per creare i video.
+4. `hugs/datasets/neuman.py` (branch `conversione`): rami `stanza` in `mocap_path`, `alignment`, `rendering_caps`;
+   dopo `get_data_splits` toglie da addestramento e validazione i fotogrammi di `4d_humans/excluded_frames.txt`, se c'è.
 
 Valutazione di `lab` con i modelli pre-addestrati: PSNR 26,0 / SSIM 0,92 / LPIPS 0,07 (immagine intera),
 PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funzionante.
@@ -175,7 +180,10 @@ Note:
 
 ## Compito attuale
 
-IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
+Addestramento di HUGS su `stanza` sulla VM `neuman-t4` (ambiente conda `hugs` come sul PC, senza limite alle gaussiane),
+poi export delle gaussiane e ritorno sul PC. La VM si cancella solo con l'ok di Francesco.
+
+In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
 (La localizzazione, `progetto/localizzazione/COMPITO.md`, è fatta sul branch `localizzazione`, non ancora unita.)
 
 ## Fuori programma, per ora
@@ -184,9 +192,12 @@ IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
   (commit 673867c; differenze dall'originale in `Dockerfile.diff`: immagine da `nvcr.io`, conda 23.11, `mkl<2024.1`,
   `mmdet==2.25.0`). L'immagine si costruisce (13,1 GB compressa, ~49 GB su disco) ed è verificata senza GPU:
   i tre ambienti (ROMP, open-mmlab, neuman_env) importano le librerie principali e COLMAP 3.7 risponde.
-  **Il preprocessing non gira sulla 4060** (CUDA 10.2 non supporta le serie 30/40): va lanciato su una GPU più vecchia,
-  una T4 su Google Cloud (quota approvata, europe-west4), ricostruendo lì l'immagine con questo Dockerfile.
-  Non ancora provato sulla T4. Non modificarlo se non viene chiesto esplicitamente.
+  **Il preprocessing non gira sulla 4060** (CUDA 10.2 non supporta le serie 30/40): va lanciato su una GPU più vecchia.
+  **Fatto il 18 novembre su `stanza`** sulla VM `neuman-t4` (Google Cloud, europe-west4-c, T4), con tre correzioni:
+  architetture CUDA 6.1;7.0;7.5 e `numpy<1.24` nel Dockerfile; `progetto/neuman/export_alignment.py` (pavimento =
+  piano orizzontale più basso, una persona per fotogramma; si copia al posto dell'originale nel container);
+  `progetto/neuman/smpl.diff` (10 componenti di forma con SMPL 1.1.0). Dettagli in `NOTE.md`.
+  Non modificare il Dockerfile se non viene chiesto esplicitamente.
 - Addestramento di HUGS da zero su `lab`: da lanciare con `train.anim_interval=100000` per non rifare l'animazione ogni 1000 passi.
 
 ## Regole di lavoro
