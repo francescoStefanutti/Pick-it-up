@@ -107,7 +107,7 @@ RUN . /root/.bashrc && \
     conda activate ROMP && \
     cd /neuman/preprocess/ROMP && \
     pip install -r requirements.txt && \
-    pip install av
+    pip install av "numpy<1.24"
 
 # detectron2 environment
 RUN . /root/.bashrc && \

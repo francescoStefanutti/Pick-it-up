@@ -22,6 +22,10 @@
 <     /opt/conda/bin/conda clean -tipsy && \
 ---
 >     /opt/conda/bin/conda clean -a -y && \
+109c110
+<     pip install av
+---
+>     pip install av "numpy<1.24"
 115c116,117
 <     python -m pip install -e detectron2 && \
 ---
