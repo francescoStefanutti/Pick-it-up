@@ -181,3 +181,20 @@ Prese con il metro sul tavolo della scena `stanza` (video principale e tavolo vu
 - Problemi e soluzioni: rilanciando `neuman_a_hugs.py`, siccome `4d_humans/` esisteva già, ha scritto in
   `4d_humans_neuman/` (regola pensata per `lab`): file identici, spostato `excluded_frames.txt` e cancellata la copia.
 - Prossimo passo: ambiente `hugs` sulla VM, prova corta, addestramento completo.
+
+## 2026-11-18 · HUGS su stanza sulla VM e quinta correzione a HUGS
+- Cosa: ambiente conda `hugs` sulla VM (Miniconda, PyTorch 1.13.1 + CUDA 11.7, compilatore CUDA 11.7 nell'ambiente,
+  estensioni per la 7.5; servono anche `build-essential`, `libgl1`, `ffmpeg` e `mkl<2024.1`). Prova corta (600 passi):
+  ~3 passi/s, 5,9 GB. Addestramento completo: crollato al passo ~14.500 per memoria (picco 14,9 GB su 15,4; scena
+  2,1 M gaussiane, persona 450 k); usato il checkpoint 10.000 (`output/pretrained_models/stanza/`): PSNR 21,03 / SSIM
+  0,83 / LPIPS 0,20 (intera), 17,01 / 0,66 / 0,33 (persona). Export: `export/stanza_f000/f005/scena.npz`,
+  `stanza_fotogrammi/` (68). Tavolo vuoto: immagini raddrizzate (PINHOLE) in `stanza_congiunto/raddrizzate/`.
+- Perché: modello di stanza per selezione, localizzazione, rimozione e animazione.
+- File toccati: `hugs/models/hugs_trimlp.py` riga 690 (**quinta correzione a HUGS**): la traslazione per fotogramma
+  entrava nell'ottimizzatore solo se `self.betas.requires_grad` (mai vero, `optim_betas: false`) → `self.transl`.
+  Il log lo mostrava: tra i parametri solo `global_orient` e `body_pose`. Vale anche per `lab` e i modelli di Apple.
+- Problemi e soluzioni: lo script scriveva "codice di uscita 0" anche dopo il crollo (`$?` letto dopo `$(date)`);
+  il controllo dal PC non ha visto la fine (GPU ferma ~1 h 40 min) → la VM scrive un file di stato, il PC lo legge
+  ogni 2 minuti e annota ogni lettura.
+- Prossimo passo: rilancio `completo_transl` (15.000 passi, `PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:128`,
+  checkpoint ogni 2.500); in parallelo `progetto/scena/addestra_scena.py` (scena con gsplat su tutti i 124 fotogrammi).

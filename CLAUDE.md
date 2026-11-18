@@ -93,6 +93,9 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 3. Installato `ffmpeg` per creare i video.
 4. `hugs/datasets/neuman.py` (branch `conversione`): rami `stanza` in `mocap_path`, `alignment`, `rendering_caps`;
    dopo `get_data_splits` toglie da addestramento e validazione i fotogrammi di `4d_humans/excluded_frames.txt`, se c'è.
+5. `hugs/models/hugs_trimlp.py`, riga 690 (branch `conversione`): la traslazione per fotogramma entrava nell'ottimizzatore
+   solo se `self.betas.requires_grad` (mai vero): corretto in `self.transl.requires_grad`, così `optim_trans: true`
+   ottimizza davvero la traslazione. HUGS non ottimizza mai la scala; posa e orientamento sì (`optim_pose`).
 
 Valutazione di `lab` con i modelli pre-addestrati: PSNR 26,0 / SSIM 0,92 / LPIPS 0,07 (immagine intera),
 PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funzionante.
