@@ -8,6 +8,10 @@
 ---
 > RUN rm -f /etc/apt/sources.list.d/cuda.list
 > RUN rm -f /etc/apt/sources.list.d/nvidia-ml.list
+58c58
+< 	cmake .. && \
+---
+> 	cmake .. -DCUDA_ARCHS="6.1;7.0;7.5" && \
 61a62
 > ENV CONDA_ALWAYS_YES=true
 63c64
@@ -18,23 +22,24 @@
 <     /opt/conda/bin/conda clean -tipsy && \
 ---
 >     /opt/conda/bin/conda clean -a -y && \
-115c116
+115c116,117
 <     python -m pip install -e detectron2 && \
 ---
->     conda install "mkl<2024.1" && python -m pip install -e detectron2 && \
-122c123
+>     conda install "mkl<2024.1" && \
+>     FORCE_CUDA=1 TORCH_CUDA_ARCH_LIST="6.1;7.0;7.5" python -m pip install -e detectron2 && \
+122c124
 <     conda install pytorch==1.8.0 torchvision==0.9.0 cudatoolkit=10.2 -c pytorch && \
 ---
 >     conda install pytorch==1.8.0 torchvision==0.9.0 cudatoolkit=10.2 "mkl<2024.1" -c pytorch && \
-128c129
+128c130
 <     mim install mmdet
 ---
 >     pip install mmdet==2.25.0
-134c135
+134c136
 <     conda install pytorch==1.8.0 torchvision==0.9.0 cudatoolkit=10.2 -c pytorch && \
 ---
 >     conda install pytorch==1.8.0 torchvision==0.9.0 cudatoolkit=10.2 "mkl<2024.1" -c pytorch && \
-138,139c139,140
+138,139c140,141
 <     conda install -c conda-forge igl && \
 <     pip install opencv-python joblib open3d imageio tensorboardX chumpy lpips scikit-image ipython matplotlib
 ---
