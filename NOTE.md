@@ -198,3 +198,35 @@ Prese con il metro sul tavolo della scena `stanza` (video principale e tavolo vu
   ogni 2 minuti e annota ogni lettura.
 - Prossimo passo: rilancio `completo_transl` (15.000 passi, `PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:128`,
   checkpoint ogni 2.500); in parallelo `progetto/scena/addestra_scena.py` (scena con gsplat su tutti i 124 fotogrammi).
+
+## 2026-11-19 · Secondo addestramento di HUGS e scena con gsplat (notte, sulla VM)
+- Cosa: HUGS `completo_transl` (traslazione per fotogramma ottimizzata, 15.000 passi, `max_split_size_mb:128`,
+  checkpoint ogni 2.500): arrivato in fondo (picco 14,9 GB). Validazione finale: PSNR 21,01 / SSIM 0,834 / LPIPS 0,178
+  (intera), 16,89 / 0,661 / 0,303 (persona); il primo modello (passo 10.000) dava 21,03 / 0,827 / 0,200 e
+  17,01 / 0,656 / 0,331. Scena con `progetto/scena/addestra_scena.py` (ambiente `cv` sulla VM, 112 fotogrammi
+  compresi 74–84, 12 di validazione tenuti fuori): 30.000 passi in ~55 min, 1,86 M gaussiane, 4,2 GB; fuori dalla
+  persona sui 12 di validazione PSNR 30,31 / SSIM 0,960 contro 27,14 / 0,933 della scena di HUGS (solo colore base).
+- Perché: migliorare la qualità; la scena serve pulita per selezione, rimozione e riempimento.
+- File toccati: `progetto/scena/addestra_scena.py` (nuovo: maschera della persona, punti iniziali sparsi + profondità
+  dense, checkpoint con tutto lo stato e ripresa). Sul PC: `output/pretrained_models/stanza_transl/`,
+  `export/stanza_transl/` (export del secondo modello), `export/stanza_scena_gsplat.npz`, `output/progetto/scena/`,
+  log in `data/neuman/dataset/stanza_log_vm/notte/`. Il primo modello resta in `pretrained_models/stanza/` ed `export/`.
+- Problemi e soluzioni: la traslazione ottimizzata migliora poco: la validazione di HUGS usa le pose di NeuMan
+  (non ottimizzate), quindi il limite della persona sono le stime di SMPL. Lo script della scena girava sul PC e
+  l'abbiamo spostato sulla VM (PC spento la notte): fermato al passo 6.000, ripartito da zero.
+- Prossimo passo: scegliere il modello HUGS da usare; la scena gsplat al posto di quella di HUGS nei nostri script;
+  splat del tavolo vuoto (stesso script sulle immagini raddrizzate di `stanza_congiunto`); cancellare la VM.
+
+## 2026-11-19 · Gambe ferme nella scena di HUGS e scena gsplat v2
+- Cosa: nel video di animazione di HUGS restano gambe e scarpe ferme accanto al tavolo: sono nella **scena** di HUGS
+  (la persona sta ferma nello stesso punto nei fotogrammi 0–8 e 111–123, la scena non è mascherata e impara le
+  gambe dove la persona di HUGS non le copre). La scena gsplat v1 (maschera 8 px) era pulita ma con una macchia
+  semitrasparente ai piedi. **v2**: `MARGINE_PX = 20` e `MARGINE_SOTTO_PX = 40` (maschera allungata in basso per
+  scarpe e ombra), uscita `export/stanza_scena_gsplat_v2.npz` (1,80 M gaussiane, ~55 min sulla T4).
+- Risultati (12 fotogrammi di validazione, stessi pixel per tutte, fuori dalla maschera v2): HUGS 28,41 / 0,940;
+  v1 31,47 / 0,965; **v2 31,56 / 0,964**. Numeri uguali tra v1 e v2; nelle immagini (fotogrammi 0, 60, 120,
+  `output/progetto/scena/confronto_v1_v2.png`) la v2 non ha più le parti scure delle gambe, resta un'ombra chiara
+  e trasparente dove stavano i piedi.
+- File toccati: `progetto/scena/addestra_scena.py` (`VERSIONE`, `MARGINE_SOTTO_PX`, checkpoint per versione).
+- Prossimo passo: usare la scena v2 con la persona di HUGS; pulizia in 3D (gaussiane nel volume di SMPL dei
+  fotogrammi fermi) di riserva, se l'ombra ai piedi si vede nell'animazione.
