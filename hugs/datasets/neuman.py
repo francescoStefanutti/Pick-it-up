@@ -418,11 +418,16 @@ class NeumanDataset(torch.utils.data.Dataset):
             datum = self.get_single_item(i)
             for k, v in datum.items():
                 if isinstance(v, torch.Tensor):
+                    if k in ('rgb', 'mask'):    # modifica del gruppo: uint8 sulla GPU, 4 volte meno memoria
+                        v = (v * 255).round().to(torch.uint8)
                     datum[k] = v.to("cuda")
             self.cached_data.append(datum)
-                
+
     def __getitem__(self, idx):
         if self.cached_data is None:
             return self.get_single_item(idx, is_src=True)
         else:
-            return self.cached_data[idx]
+            d = self.cached_data[idx]           # modifica del gruppo: di nuovo float in [0, 1]
+            if d['rgb'].dtype == torch.uint8:
+                d = dict(d, rgb=d['rgb'].float() / 255, mask=d['mask'].float() / 255)
+            return d

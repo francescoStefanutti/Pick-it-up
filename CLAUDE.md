@@ -96,6 +96,9 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 5. `hugs/models/hugs_trimlp.py`, riga 690 (branch `conversione`): la traslazione per fotogramma entrava nell'ottimizzatore
    solo se `self.betas.requires_grad` (mai vero): corretto in `self.transl.requires_grad`, così `optim_trans: true`
    ottimizza davvero la traslazione. HUGS non ottimizza mai la scala; posa e orientamento sì (`optim_pose`).
+6. `hugs/datasets/neuman.py`, `load_data_to_cuda` e `__getitem__` (branch `conversione`): immagini e maschere tenute
+   sulla GPU in uint8 e riportate in float [0, 1] quando si leggono (valori identici, 4 volte meno memoria), per
+   addestrare su ~300 fotogrammi con la T4. Nota: HUGS non salva nel checkpoint le pose ottimizzate per fotogramma.
 
 Valutazione di `lab` con i modelli pre-addestrati: PSNR 26,0 / SSIM 0,92 / LPIPS 0,07 (immagine intera),
 PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funzionante.
