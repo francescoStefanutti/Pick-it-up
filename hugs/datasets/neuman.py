@@ -428,6 +428,6 @@ class NeumanDataset(torch.utils.data.Dataset):
             return self.get_single_item(idx, is_src=True)
         else:
             d = self.cached_data[idx]           # modifica del gruppo: di nuovo float in [0, 1]
-            if d['rgb'].dtype == torch.uint8:
+            if 'rgb' in d and d['rgb'].dtype == torch.uint8:     # i dati di animazione non hanno foto ne' maschera
                 d = dict(d, rgb=d['rgb'].float() / 255, mask=d['mask'].float() / 255)
             return d
