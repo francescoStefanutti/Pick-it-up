@@ -81,6 +81,12 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
   sulla VM il 18 novembre, `4d_humans/` da `neuman_a_hugs.py` con `excluded_frames.txt` = 74–84), `stanza_congiunto/sparse/0/`
   (COLMAP di principale + tavolo vuoto, 238 immagini, 2 telecamere), `stanza_log_vm/` (log e script della VM).
   Scala di `stanza`: 2,39 unità per metro (1 unità ≈ 42 cm), da `smpl_scale` per fotogramma.
+  **Da usare per `stanza`:** persona = modello 2, `output/pretrained_models/stanza_transl/` (export in
+  `export/stanza_transl/`); scena = `export/stanza_scena_gsplat_v2.npz` (gsplat, `progetto/scena/addestra_scena.py`,
+  persona mascherata), non la scena di HUGS (ha le gambe della persona ferme accanto al tavolo). Altri modelli tenuti
+  per confronto: `stanza/` (passo 10.000), `stanza_piu/` (369 fotogrammi, non migliore). Pacchetto della prova nel
+  bucket `gs://project-bb123540-8764-40b7-81a-risultati-neuman`, da cancellare dopo la consegna (16 dicembre).
+  Script per una VM nuova in `progetto/vm/` (vedi il suo `LEGGIMI.md`).
 - `data/SFU/`, `data/MPI_mosh/`: sequenze AMASS per le animazioni.
 - `output/pretrained_models/<seq>/`: `human_final.pth`, `scene_final.pth`, `config_train.yaml`.
 
@@ -186,8 +192,8 @@ Note:
 
 ## Compito attuale
 
-Addestramento di HUGS su `stanza` sulla VM `neuman-t4` (ambiente conda `hugs` come sul PC, senza limite alle gaussiane),
-poi export delle gaussiane e ritorno sul PC. La VM si cancella solo con l'ok di Francesco.
+La catena su `stanza` con il modello 2 e la scena gsplat v2: selezione, localizzazione, rimozione e riempimento,
+animazione. La VM `neuman-t4` è stata cancellata il 20 novembre.
 
 In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
 (La localizzazione, `progetto/localizzazione/COMPITO.md`, è fatta sul branch `localizzazione`, non ancora unita.)

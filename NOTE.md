@@ -230,3 +230,47 @@ Prese con il metro sul tavolo della scena `stanza` (video principale e tavolo vu
 - File toccati: `progetto/scena/addestra_scena.py` (`VERSIONE`, `MARGINE_SOTTO_PX`, checkpoint per versione).
 - Prossimo passo: usare la scena v2 con la persona di HUGS; pulizia in 3D (gaussiane nel volume di SMPL dei
   fotogrammi fermi) di riserva, se l'ombra ai piedi si vede nell'animazione.
+
+## 2026-11-20 · Prova con più fotogrammi (369) e chiusura della VM
+- Cosa: dal video principale il fotogramma più nitido ogni 10 (370), registrati nel modello COLMAP esistente di
+  stanza (stessa telecamera, `image_registrator` + bundle adjustment leggero, poi Umeyama sui 124 vecchi: scarto medio
+  0,0082 unità ≈ 0,3 cm, massimo 0,105 ≈ 4,4 cm; 369/370 registrati), passi 5–10 di NeuMan, esclusione automatica per
+  scala (±8% dalla mediana: 44 esclusi, tra cui 221–255 = primi piani del tavolo), HUGS `piu_fotogrammi` su 258
+  fotogrammi. Modello in `output/pretrained_models/stanza_piu/` (passo 12.500), dati in `data/neuman/dataset_piu/stanza/`.
+- Perché: provare a migliorare l'avatar (piedi, dettagli) con più viste.
+- File toccati: `hugs/datasets/neuman.py` (sesta correzione: immagini e maschere in uint8 sulla GPU; poi corretta per i
+  dati di animazione, che non hanno `rgb`), `progetto/vm/` (tutti gli script usati sulla VM).
+- Problemi e soluzioni: (1) container senza GPU dopo `apt install` → `docker restart`; (2) controllo sul PC fermo con il
+  PC in sospensione → mini VM di controllo e2-micro (`regia.sh`); (3) T4 esaurita → fasi su CPU senza GPU, poi T4;
+  (4) la V100 non funziona con il driver "open" dell'immagine (~6,5 $ persi con la VM ferma); (5) HUGS ha esaurito la
+  memoria al passo 13.200 (persona 493 k gaussiane, scena 2,16 M) → checkpoint 12.500; (6) `KeyError: 'rgb'` nella
+  valutazione per la sesta correzione (corretto). Pacchetto nel bucket `gs://project-bb123540-8764-40b7-81a-risultati-neuman`
+  (da tenere fino al 16 dicembre). Costo totale della VM 18–20 novembre: ~28 $.
+- Risultati: confronto sugli stessi 68 fotogrammi del video (`output/progetto/persona/video_persona_m2_contro_piu.mp4`,
+  `canonico_m2_contro_piu.mp4`): modello nuovo e modello 2 quasi uguali; piedi deboli in entrambi, scritte della
+  maglietta meno leggibili nel nuovo. **Conclusione: il limite non è il numero di fotogrammi ma la precisione delle
+  pose di ROMP.** Si tiene il modello 2 (`stanza_transl`) con la scena `stanza_scena_gsplat_v2.npz`.
+- Prossimo passo: la catena su stanza (selezione, localizzazione, rimozione, animazione); 4D-Humans solo se avanza tempo.
+
+## Piano 4D-Humans (da fare solo se avanza tempo)
+Idea: stesse immagini e stesso COLMAP di stanza (124 fotogrammi, o i 369 di `dataset_piu`), pose di SMPL stimate da
+4D-Humans (HMR 2.0 + tracciamento PHALP) invece che da ROMP + ottimizzazione di NeuMan. Il resto non cambia.
+1. **Installazione** (sul PC se possibile, la 4060 dovrebbe bastare per la sola stima; altrimenti la T4): ambiente conda
+   nuovo (Python 3.10, PyTorch 2.x), repository 4D-Humans con PHALP, detectron2, pyrender (rendering senza schermo:
+   `PYOPENGL_PLATFORM=egl`), modelli scaricati (alcuni GB) e `SMPL_NEUTRAL.pkl` dove li cerca. Stima: 0,5–1 giorno.
+2. **Stima delle pose** sui fotogrammi raddrizzati (`data/neuman/dataset/stanza/images`): per ogni fotogramma SMPL
+   (`global_orient`, `body_pose`, `betas`) e traslazione nel sistema della telecamera con la focale fittizia di
+   HMR 2.0; tenere solo la persona tracciata (un solo id). Stima: ~30 min di calcolo.
+3. **Conversione verso `4d_humans/smpl_optimized_aligned_scale.npz`** (lo script di Apple non è pubblico):
+   a. focale: riportare la traslazione dalla focale fittizia a quella vera di COLMAP (`sparse/cameras.txt`);
+   b. dal sistema della telecamera al mondo con la posa COLMAP del fotogramma (`images.txt`);
+   c. scala come in `progetto/neuman/export_alignment.py`: raggio dal centro della telecamera alle articolazioni, il
+      punto più basso sul piano del pavimento (piano orizzontale più basso, `trova_pavimento`); poi mediana per
+      fotogramma ed esclusione dei fotogrammi fuori dal ±8% (`esclusi_scala.py`);
+   d. `transl = t + s (R - I) J0` e `global_orient` composto come in `neuman_a_hugs.py`; maschere come oggi.
+   Controlli: piedi sul pavimento (foglio come `foglio_piedi.png`), vertici dentro le maschere, confronto con le pose
+   di NeuMan sugli stessi fotogrammi. Stima: 1–1,5 giorni.
+4. **Addestramento di HUGS sulla T4** con `progetto/vm/addestra_hugs.sh` (15.000 passi, ~2,5 h, ~1,5 $) e confronto con
+   il modello 2 con `progetto/vm/piu/video_confronto_piu.py` e `controlli/canonico_video.py`. Stima: mezza giornata.
+Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non aveva dato una persona migliore (vedi
+2026-11-16): provarlo solo se la persona nell'animazione finale si vede troppo male.
