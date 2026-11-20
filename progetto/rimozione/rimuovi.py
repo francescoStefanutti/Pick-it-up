@@ -29,11 +29,11 @@ SEQ = "lab"
 MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto
 N_SIGMA = 2.0              # spessore dello strato del tavolo: N_SIGMA volte il rumore del piano, sopra e sotto
 VISTE = [0, 58]            # fotogrammi delle due telecamere di controllo
-BIANCO = torch.ones(3, device="cuda")
+BIANCO = torch.ones(3, device="cuda") # lo sfondo del rendering
 
 scena = np.load(f"export/{SEQ}_scena.npz")
-scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")       # poi sara' la selezione di Ludovica
-loc = np.load(f"export/{SEQ}_localizzazione.npz")
+scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")       # maschera che poi sara' la selezione del voto
+loc = np.load(f"export/{SEQ}_localizzazione.npz")             # dati in uscita da localizzazione, ci dice dimensioni ecc di oggetto e tavolo
 centro, assi, dimensioni = loc["centro_scatola"], loc["assi"], loc["dimensioni"]
 normale, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]
 cm_per_unita = float(loc["cm_per_unita"])
@@ -41,18 +41,18 @@ margine = MARGINE_CM / cm_per_unita                           # in unita' della 
 spessore = N_SIGMA * float(loc["dispersione_tavolo"])
 
 # ogni gaussiana rispetto all'oggetto
-xyz = scena["scene_xyz"]
-q = (xyz - centro) @ assi                       # coordinate nella scatola: colonne lungo, corto, su
+xyz = scena["scene_xyz"]                        # centri delle gaussiane della scena
+q = (xyz - centro) @ assi                       # coordinate rispetto a sistema di riferimento della scatola: colonne lungo, corto, su
 h = (xyz - p_tavolo) @ normale                  # altezza sul piano del tavolo
 mezze = dimensioni[:2] / 2 + margine            # mezze dimensioni orizzontali della scatola allargata
 cima = dimensioni[2] + margine                  # dimensioni[2] = altezza dell'oggetto dal tavolo alla cima
-impronta = (np.abs(q[:, 0]) <= mezze[0]) & (np.abs(q[:, 1]) <= mezze[1])   # sopra o sotto la base allargata
+impronta = (np.abs(q[:, 0]) <= mezze[0]) & (np.abs(q[:, 1]) <= mezze[1])   # gaussiane sopra o sotto la base allargata, non consideriamo quindi limiti d'altezza (la colonna infinita)
 
-a = scelti                                                          # selezionate
-b = ~scelti & impronta & (h > spessore) & (h < cima)                # perse dal voto, sopra lo strato del tavolo
-tolte = a | b
-c = ~tolte & impronta & (np.abs(h) <= spessore)                     # strato del tavolo sotto l'oggetto
-resta = ~tolte
+a = scelti                                                          # gaussiane scelte dal voto
+b = ~scelti & impronta & (h > spessore) & (h < cima)                # gaussiane non scelte dal voto, ma che stanno sopra lo strato del tavolo. gaussiane dell'oggetto ma che non erano state prese dal voto
+tolte = a | b                                                       # le tolgo entrambe
+c = ~tolte & impronta & (np.abs(h) <= spessore)                     # strato del tavolo sotto l'oggetto. gaussiane del tavolo sotto l’oggetto. Non si tolgono, perché altrimenti resterebbe un buco, verranno poi sostituite
+resta = ~tolte                                                      # quelle che rimangono nella scena
 print(f"margine {MARGINE_CM:.1f} cm, strato del tavolo +/- {spessore * cm_per_unita:.2f} cm\n"
       f"a. selezionate tolte: {a.sum()}\nb. non selezionate tolte (nella scatola allargata): {b.sum()}\n"
       f"c. gaussiane del tavolo nella zona da riempire: {c.sum()}\nrestano {resta.sum()} gaussiane su {len(xyz)}")
@@ -60,9 +60,10 @@ print(f"margine {MARGINE_CM:.1f} cm, strato del tavolo +/- {spessore * cm_per_un
 # scena senza oggetto con gli stessi campi di <SEQ>_scena.npz (la legge render_gsplat), e la zona da riempire
 np.savez(f"export/{SEQ}_scena_senza_oggetto.npz",
          **{k: scena[k][resta] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
-np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,
+np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,   # È tutto quello che servirà a riempi.py
          assi=assi, mezze_dimensioni=mezze, fondo=-spessore, cima=cima, normale_tavolo=normale,
          punto_tavolo=p_tavolo, margine=margine, spessore=spessore, cm_per_unita=cm_per_unita)
+
 
 # controllo: prima e dopo da due telecamere, con il contorno della zona (impronta allargata sul tavolo)
 prima = gaussians_from_npz(scena, "scene")
