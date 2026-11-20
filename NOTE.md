@@ -154,3 +154,23 @@ verifica durante lo sviluppo: andranno tolti o trasformati nella versione defini
 - Risultati su `lab`: margine 3 cm, strato ±3,0 cm; tolte 4302 (a) + 6317 (b); 10463 gaussiane del pavimento da sostituire.
 - Problemi e soluzioni: prima versione con margine in percentuale e strato relativo all'altezza dell'oggetto, tarati male per oggetti piccoli su un tavolo → margine in cm, strato dal rumore del piano, zona come volume. Dove c'era la cassa resta una macchia: gaussiane dietro la cassa, fuori dalla scatola, mai viste dalle telecamere. È un problema di riprese: sul nostro video gireremo tutto intorno al tavolo. La scatola di `lab` è spostata verso il rotolo per colpa della selezione provvisoria.
 - Prossimo passo: `riempi.py`, con la ripresa del tavolo vuoto allineata.
+
+## 2026-11-20 · Catena su stanza: selezione provvisoria del rotolo, localizzazione, rimozione
+- Cosa: per `stanza` gli script leggono `export/stanza_scena.npz` e `export/stanza_fotogrammi/`, che ora sono
+  collegamenti simbolici alla scena gsplat v2 (`stanza_scena_gsplat_v2.npz`) e agli export del modello 2
+  (`stanza_transl/`); gli export del modello 1 sono in `export/stanza_m1/`. `cm_per_unita` dalla mediana di
+  `smpl_scale` (2,39 unità per metro, 1 unità = 41,9 cm). Nuovo `progetto/selezione_provvisoria/seleziona_rotolo.py`:
+  due clic sul centro del foro (fotogrammi 30 e 120), triangolazione, piano del tavolo attorno, cilindro con le
+  misure vere + 2 cm → `export/stanza_selezione.npy` (nome generico, come la selezione del voto). Nuovo
+  `progetto/localizzazione/confronta_metro.py`: bordi del tavolo dalla scena e distanze del centro come col metro.
+  `rimuovi.py` salva anche `export/stanza_oggetto.npz` (le gaussiane tolte, per il trasporto).
+- Perché: applicare localizzazione e rimozione alla scena vera.
+- File toccati: `progetto/localizzazione/localizza.py` (SEQ, FOTO = 120, mediana, `_selezione.npy`),
+  `progetto/rimozione/rimuovi.py` (SEQ, VISTE = [30, 120], `_selezione.npy`, `_oggetto.npz`), i due script nuovi.
+- Risultati: clic triangolati a 0,9 e 0,7 px; cima del rotolo 20,2 cm sopra il tavolo (metro 19,5); 25.935 gaussiane
+  scelte. Localizzazione: 14,0 × 13,1 × 19,9 cm (metro: diametro 15, altezza 19,5), centro a 0,3 cm dall'asse dei clic,
+  rumore del tavolo 0,33 cm. **Errore di posizione rispetto al metro: x 63,9 contro 67,5 cm, y 29,8 contro 32,5 cm,
+  4,5 cm in tutto** (circa il 3% viene dalla scala: il tavolo dalla scena misura 126 × 64 cm). Rimozione: 25.935 + 804
+  gaussiane tolte, strato del tavolo ±0,65 cm, 1.876 gaussiane del tavolo da sostituire; il rotolo sparisce, sotto
+  resta la macchia della zona mai vista (da riempire con il tavolo vuoto).
+- Prossimo passo: decidere l'animazione (trasporto del rotolo); riempimento con lo splat del tavolo vuoto.

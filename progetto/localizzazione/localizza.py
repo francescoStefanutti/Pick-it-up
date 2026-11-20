@@ -23,15 +23,16 @@ import torch
 
 from progetto.comune.render_gsplat import camera_from_npz, covariances
 
-SEQ = "lab"                
-FOTO = 56                  # fotogramma di riferimento che serve per la posizione della persona e per il disegno di controllo
+SEQ = "stanza"
+FOTO = 120                 # fotogramma di riferimento che serve per la posizione della persona e per il disegno di controllo
 
-# scala della scena dal fotogramma FOTO, come in articolazioni.py: SMPL e' in metri, smpl_scale li porta in unita' della scena
-scala = float(np.load(f"data/neuman/dataset/{SEQ}/4d_humans/smpl_optimized_aligned_scale.npz")["scale"][FOTO])
+# scala della scena: SMPL e' in metri, smpl_scale li porta in unita' della scena. Mediana su tutti i fotogrammi:
+# il valore di un solo fotogramma puo' essere sbagliato (in stanza da 1,91 a 2,62, mediana 2,39)
+scala = float(np.median(np.load(f"data/neuman/dataset/{SEQ}/4d_humans/smpl_optimized_aligned_scale.npz")["scale"]))
 cm_per_unita = 100 / scala
 
 scena = np.load(f"export/{SEQ}_scena.npz")      # file con tutte le guassiane che viene da export_scene
-scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")   # una voce vero/falso per ogni gaussiana della scena, in questo caso viene dal file selezione scatola ma sarà sostituito dal file che viene dagli script voto
+scelti = np.load(f"export/{SEQ}_selezione.npy")   # una voce vero/falso per ogni gaussiana della scena: oggi dalla selezione provvisoria, poi dagli script di voto
 
 # gaussiane dell'oggetto
 xyz = scena["scene_xyz"][scelti]                # centro oggetto

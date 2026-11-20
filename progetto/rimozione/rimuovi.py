@@ -25,14 +25,14 @@ import torch
 
 from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, render
 
-SEQ = "lab"
+SEQ = "stanza"
 MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto
 N_SIGMA = 2.0              # spessore dello strato del tavolo: N_SIGMA volte il rumore del piano, sopra e sotto
-VISTE = [0, 58]            # fotogrammi delle due telecamere di controllo
+VISTE = [30, 120]          # fotogrammi delle due telecamere di controllo (devono essere tra quelli esportati)
 BIANCO = torch.ones(3, device="cuda") # lo sfondo del rendering
 
 scena = np.load(f"export/{SEQ}_scena.npz")
-scelti = np.load(f"export/{SEQ}_selezione_scatola.npy")       # maschera che poi sara' la selezione del voto
+scelti = np.load(f"export/{SEQ}_selezione.npy")               # maschera: oggi la selezione provvisoria, poi quella del voto
 loc = np.load(f"export/{SEQ}_localizzazione.npz")             # dati in uscita da localizzazione, ci dice dimensioni ecc di oggetto e tavolo
 centro, assi, dimensioni = loc["centro_scatola"], loc["assi"], loc["dimensioni"]
 normale, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]
@@ -63,6 +63,9 @@ np.savez(f"export/{SEQ}_scena_senza_oggetto.npz",
 np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,   # È tutto quello che servirà a riempi.py
          assi=assi, mezze_dimensioni=mezze, fondo=-spessore, cima=cima, normale_tavolo=normale,
          punto_tavolo=p_tavolo, margine=margine, spessore=spessore, cm_per_unita=cm_per_unita)
+# le gaussiane tolte (a + b) sono l'oggetto: stessi campi della scena, le usera' il trasporto
+np.savez(f"export/{SEQ}_oggetto.npz",
+         **{k: scena[k][tolte] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
 
 
 # controllo: prima e dopo da due telecamere, con il contorno della zona (impronta allargata sul tavolo)
@@ -89,5 +92,5 @@ for riga, vista in zip(riquadri, VISTE):
         riquadro.axis("off")
 os.makedirs("output/progetto/rimozione", exist_ok=True)
 plt.savefig(f"output/progetto/rimozione/rimozione_{SEQ}.png", bbox_inches="tight", dpi=80)
-print(f"salvati export/{SEQ}_scena_senza_oggetto.npz, export/{SEQ}_zona_da_riempire.npz "
+print(f"salvati export/{SEQ}_scena_senza_oggetto.npz, export/{SEQ}_zona_da_riempire.npz, export/{SEQ}_oggetto.npz "
       f"e output/progetto/rimozione/rimozione_{SEQ}.png")
