@@ -384,3 +384,21 @@ Idea: stesse immagini e stesso COLMAP di stanza (124 fotogrammi, o i 369 di `dat
    il modello 2 con `progetto/vm/piu/video_confronto_piu.py` e `controlli/canonico_video.py`. Stima: mezza giornata.
 Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non aveva dato una persona migliore (vedi
 2026-11-16): provarlo solo se la persona nell'animazione finale si vede troppo male.
+
+## 2026-11-22 · Animazione su stanza (merge, IK, sequenza, trasporto) e nucleo dell'oggetto
+- Cosa: merge di `trasporto` e poi di `conversione` in `rimozione` (servono le correzioni di HUGS per `stanza`).
+  Animazione su `stanza`, fotogramma 120, modello `stanza_transl`: articolazioni (braccio a 0,3–0,5 cm dalle
+  gaussiane), IK (mano a 1,0 cm dal punto di presa, avatar avvicinato di 20 cm), sequenza (60 pose, contatto alla 29,
+  sollevamento di 20 cm), `veste.py`, e in `video.py` il trasporto del rotolo con la mano dal contatto
+  (μ → R(μ − p_c) + p_k, q → q_R q, solo colore base) nella scena senza oggetto; persona con SH fino al grado 3.
+- Perché: il prodotto finale è l'animazione sulla scena vera.
+- File toccati: `progetto/trasporto/*.py` (costanti; `articolazioni.py`: `VICINO_CM = 12` invece di 1 unità, che era
+  tarato su `lab`; `sequenza.py`: cm dalla mediana), `progetto/trasporto/video.py` (trasporto),
+  `progetto/rimozione/rimuovi.py` (passo d: nucleo dell'oggetto).
+- Problemi e soluzioni: con il rotolo si spostavano ~1.400 gaussiane del tavolo attorno alla base (874 dalla selezione
+  provvisoria, 555 dalla parte b di `rimuovi.py`, strato del tavolo di soli ±0,65 cm). Ora `rimuovi.py` toglie come
+  prima, ma in `stanza_oggetto.npz` mette solo il nucleo: dentro la scatola dell'oggetto + 1 cm e più di 1,5 cm sopra
+  il tavolo (23.861 gaussiane; 2.878 tolte e non trasportate). Restano visibili, accettati per ora: il rotolo si
+  inclina durante il sollevamento (segue la rotazione del polso), i piedi fantasma della scena v2, la macchia sotto il
+  rotolo (da riempire).
+- Prossimo passo: riempimento con lo splat del tavolo vuoto.

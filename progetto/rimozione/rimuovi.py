@@ -10,7 +10,9 @@ e altezza sul tavolo.
      voto (bordi, ombre sospese);
   c. zona da riempire = il volume della scatola allargata, dallo strato del tavolo fino alla cima. Dopo a e b dentro
      restano solo le gaussiane dello strato del tavolo: si segnano, perche' riempi.py le sostituira' con il tavolo
-     vuoto, e si salvano i limiti del volume.
+     vuoto, e si salvano i limiti del volume;
+  d. oggetto da trasportare: solo il nucleo delle gaussiane tolte (dentro la scatola dell'oggetto e sopra il
+     tavolo); la frangia attorno alla base si toglie ma non si trasporta.
 Margine in cm (i percentili 2-98 di localizza.py tagliano un po' i bordi, il margine li copre) e strato del tavolo
 dal rumore del piano: nessun valore tarato su una scena precisa.
 
@@ -28,6 +30,8 @@ from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, r
 SEQ = "stanza"
 MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto
 N_SIGMA = 2.0              # spessore dello strato del tavolo: N_SIGMA volte il rumore del piano, sopra e sotto
+MARGINE_NUCLEO_CM = 1.0    # oggetto da trasportare: margine sulla scatola dell'oggetto
+BASE_NUCLEO_CM = 1.5       # ... e altezza minima sopra il tavolo (sotto e' frangia del tavolo, non si trasporta)
 VISTE = [30, 120]          # fotogrammi delle due telecamere di controllo (devono essere tra quelli esportati)
 BIANCO = torch.ones(3, device="cuda") # lo sfondo del rendering
 
@@ -63,9 +67,15 @@ np.savez(f"export/{SEQ}_scena_senza_oggetto.npz",
 np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,   # È tutto quello che servirà a riempi.py
          assi=assi, mezze_dimensioni=mezze, fondo=-spessore, cima=cima, normale_tavolo=normale,
          punto_tavolo=p_tavolo, margine=margine, spessore=spessore, cm_per_unita=cm_per_unita)
-# le gaussiane tolte (a + b) sono l'oggetto: stessi campi della scena, le usera' il trasporto
+# d. oggetto da trasportare: solo il nucleo delle gaussiane tolte. La frangia attorno alla base (tavolo, ombra di
+#    contatto, rumore del piano) si toglie ma non si porta via con l'oggetto: nucleo = dentro la scatola dell'oggetto
+#    con un margine piccolo (i percentili di localizza.py tagliano un po' i bordi) e sopra lo strato del tavolo
+#    di BASE_NUCLEO_CM. Stessi campi della scena: lo usera' il trasporto (video.py)
+nucleo = (tolte & (np.abs(q[:, 0]) <= dimensioni[0] / 2 + MARGINE_NUCLEO_CM / cm_per_unita)
+          & (np.abs(q[:, 1]) <= dimensioni[1] / 2 + MARGINE_NUCLEO_CM / cm_per_unita) & (h > BASE_NUCLEO_CM / cm_per_unita))
+print(f"d. oggetto da trasportare: {nucleo.sum()} gaussiane; tolte ma non trasportate (frangia sul tavolo): {(tolte & ~nucleo).sum()}")
 np.savez(f"export/{SEQ}_oggetto.npz",
-         **{k: scena[k][tolte] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
+         **{k: scena[k][nucleo] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
 
 
 # controllo: prima e dopo da due telecamere, con il contorno della zona (impronta allargata sul tavolo)
