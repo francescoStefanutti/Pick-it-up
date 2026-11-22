@@ -32,7 +32,7 @@ MODELLO = "output/pretrained_models/lab"       # cartella del modello di HUGS ad
 MANO, POLSO = 23, 21                           # articolazioni della mano destra
 
 # 1. HUGS come in export_gaussians.py: configurazione dell'addestramento in modalita' valutazione e ultimi pesi salvati (nella cartella del modello o nella sua ckpt/, dove li mette un addestramento nostro)
-cfg = OmegaConf.merge(cfg_predefinita, OmegaConf.load(f"{MODELLO}/config_train.yaml"))      # UGS ricostruisce il modello esattamente come era quando è stato addestrato   
+cfg = OmegaConf.merge(cfg_predefinita, OmegaConf.load(f"{MODELLO}/config_train.yaml"))      # HUGS ricostruisce il modello esattamente come era quando è stato addestrato   
 cfg.eval = True                                                                             # dice a HUGS che non vogliamo addestrare:
 cfg.logdir = cfg.logdir_ckpt = MODELLO                                                      # le cartelle in cui HUGS cerca configurazione e pesi
 cfg.human.ckpt = sorted(glob.glob(f"{MODELLO}/*human*.pth") + glob.glob(f"{MODELLO}/ckpt/*human*.pth"))[-1]     # cerca i pesi che ha imparato per la persona

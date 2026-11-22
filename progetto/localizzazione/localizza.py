@@ -50,8 +50,7 @@ tieni &= d < 3 * np.median(d[tieni])        # tengo le guassiane a una distanza 
 
 # ---------------------------------------------------------------------------------------------
 # B. il tavolo
-# B1. "su" approssimativo dalle telecamere: chi filma tiene il telefono dritto. L'asse y della
-#     telecamera punta in basso nell'immagine, quindi il suo "su" nel mondo e' -(riga 1 di R).
+# B1. "su" approssimativo dalle telecamere: chi filma tiene il telefono dritto. L'asse y della telecamera punta in basso nell'immagine, quindi il suo "su" nel mondo e' -(riga 1 di R).
 su_tel = np.mean([-camera_from_npz(np.load(f))["viewmat"][1, :3].cpu().numpy()
                   for f in glob.glob(f"export/{SEQ}_fotogrammi/*.npz")], axis=0)   # l’elenco di tutti i file dei fotogrammi esportati, per ognuno prendo -la prima riga della telecamera e poi faccio la media
 su_tel /= np.linalg.norm(su_tel)
