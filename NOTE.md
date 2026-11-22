@@ -155,6 +155,30 @@ verifica durante lo sviluppo: andranno tolti o trasformati nella versione defini
 - Problemi e soluzioni: prima versione con margine in percentuale e strato relativo all'altezza dell'oggetto, tarati male per oggetti piccoli su un tavolo → margine in cm, strato dal rumore del piano, zona come volume. Dove c'era la cassa resta una macchia: gaussiane dietro la cassa, fuori dalla scatola, mai viste dalle telecamere. È un problema di riprese: sul nostro video gireremo tutto intorno al tavolo. La scatola di `lab` è spostata verso il rotolo per colpa della selezione provvisoria.
 - Prossimo passo: `riempi.py`, con la ripresa del tavolo vuoto allineata.
 
+## 2026-11-16 · Animazione, gradino 3a: sequenza delle pose (sequenza.py)
+- Cosa: `progetto/trasporto/sequenza.py` (ambiente `hugs`, solo lo scheletro): posa di presa con l'IK di `ik.py` più un secondo passaggio regolarizzato verso se stesso; avvicinamento con slerp delle rotazioni e tempo addolcito (3s² − 2s³); pausa al contatto; sollevamento di `SOLLEVAMENTO_CM` lungo la normale del tavolo con IK ripetuta, regolarizzata verso la posa di presa. Durate in secondi (`FPS`, `DURATA_AVVICINAMENTO`, `PAUSA`, `DURATA_SOLLEVAMENTO`). Bersaglio = punto di presa spostato verso l'esterno di `MEZZA_MANO_CM` (2 cm) lungo −`avvicinamento`. Salva `export/<SEQ>_sequenza_fNNN.npz` (`pose`, `spostamenti`, `bersagli`, `fasi`, `contatto`, `fps`, `articolazioni`, `rotazioni_mano`, …) e la vista di lato.
+- Perché: le pose dell'animazione finale (avvicinamento, presa, sollevamento); `contatto`, articolazioni e rotazioni della mano serviranno al trasporto.
+- File toccati: `progetto/trasporto/sequenza.py` (nuovo).
+- Risultati su `lab` (FPS = 15 per le prove, 25 nel video finale): 60 pose (30 + 8 + 22), contatto alla posa 29, mano a 0,5 cm dal bersaglio; altezza minima della mano 30,5 cm sopra il tavolo; spostamento massimo della mano tra pose consecutive 3,2 cm (avvicinamento), 0,4 cm tra pausa e sollevamento.
+- Problemi e soluzioni: con la sola IK di `ik.py` (mano a 4 cm) il sollevamento partiva con uno scatto di 3 cm → secondo passaggio di IK. Il gomito destro va oltre il dritto di circa 1° (y = −0,02): accettato; se sul nostro video peggiora, si aggiunge una penalità sulla y negativa del gomito. I mezzi secondi si arrotondano al pari (7,5 → 8 pose).
+- Prossimo passo: gradino 3b, `veste.py`.
+
+## 2026-11-16 · Animazione, gradino 3b: gaussiane per ogni posa (veste.py)
+- Cosa: `progetto/trasporto/veste.py` (ambiente `hugs`): carica HUGS una volta, legge una volta i dati del fotogramma con `_frame_data` e per ogni posa di `export/<SEQ>_sequenza_fNNN.npz` sostituisce posa e spostamento e chiama `_human`; salva `export/<SEQ>_sequenza_fNNN/PPP.npz` con `human_*` (solo colore base) e `cam_*`.
+- Perché: è la versione definitiva di `presa.py` (una posa → tutte le pose), come da promemoria per la consegna.
+- File toccati: `progetto/trasporto/veste.py` (nuovo).
+- Risultati su `lab`: 60 pose in 48 s, 1,7 GB. La posa 0 è identica alla persona esportata del fotogramma 56 (differenza 0).
+- Problemi e soluzioni: nessuno.
+- Prossimo passo: gradino 3c, `video.py`.
+
+## 2026-11-16 · Animazione, gradino 3c: video (video.py)
+- Cosa: `progetto/trasporto/video.py` (ambiente `cv`): per ogni posa la persona di `veste.py` più la scena (`SCENA`, costante), disegnate con `render` dalla telecamera del fotogramma `VISTA`; immagini ritagliate a dimensioni pari e unite con `ffmpeg` (`libx264`, `-pix_fmt yuv420p`) in `output/progetto/trasporto/animazione_<SEQ>_fNNN_vistaNNN.mp4`.
+- Perché: il prodotto finale è l'animazione.
+- File toccati: `progetto/trasporto/video.py` (nuovo).
+- Risultati su `lab`: 60 immagini, 4,0 s a 15 fps, 1276 × 716; l'avatar si china, tocca la cassa, solleva la mano di 20 cm; nessuno strappo visibile nelle gaussiane.
+- Problemi e soluzioni: altezza 717 dispari → ritaglio di un pixel. La cassa resta ferma: manca il trasporto. Per il video finale `FPS = 25` in `sequenza.py`, poi rilanciare `sequenza.py`, `veste.py`, `video.py`.
+- Prossimo passo: trasporto dell'oggetto con la mano (μ → Rμ + t, Σ → RΣRᵀ dal contatto), con `SCENA` = scena senza oggetto.
+
 ## 2026-11-20 · Catena su stanza: selezione provvisoria del rotolo, localizzazione, rimozione
 - Cosa: per `stanza` gli script leggono `export/stanza_scena.npz` e `export/stanza_fotogrammi/`, che ora sono
   collegamenti simbolici alla scena gsplat v2 (`stanza_scena_gsplat_v2.npz`) e agli export del modello 2
