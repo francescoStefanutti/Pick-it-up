@@ -55,7 +55,7 @@ RUN cd colmap && \
 	git checkout 96d4ba0b55c0d1f98c8c432420ecd6540868c398 && \
 	mkdir build && \
 	cd build && \
-	cmake .. && \
+	cmake .. -DCUDA_ARCHS="6.1;7.0;7.5" && \
 	make -j4 && \
 	make install
 
@@ -107,13 +107,14 @@ RUN . /root/.bashrc && \
     conda activate ROMP && \
     cd /neuman/preprocess/ROMP && \
     pip install -r requirements.txt && \
-    pip install av
+    pip install av "numpy<1.24"
 
 # detectron2 environment
 RUN . /root/.bashrc && \
     conda activate ROMP && \
     cd /neuman/preprocess && \
-    conda install "mkl<2024.1" && python -m pip install -e detectron2 && \
+    conda install "mkl<2024.1" && \
+    FORCE_CUDA=1 TORCH_CUDA_ARCH_LIST="6.1;7.0;7.5" python -m pip install -e detectron2 && \
     pip install setuptools==59.5.0
 
 # mmpose environment

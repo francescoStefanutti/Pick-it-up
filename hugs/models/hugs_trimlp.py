@@ -687,7 +687,7 @@ class HUGS_TRIMLP:
         if hasattr(self, 'betas') and self.betas.requires_grad:
             params.append({'params': self.betas, 'lr': cfg.smpl_betas, 'name': 'betas'})
             
-        if hasattr(self, 'transl') and self.betas.requires_grad:
+        if hasattr(self, 'transl') and self.transl.requires_grad:   # modifica del gruppo: era self.betas.requires_grad
             params.append({'params': self.transl, 'lr': cfg.smpl_trans, 'name': 'transl'})
         
         self.non_densify_params_keys = [
