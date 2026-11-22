@@ -18,9 +18,9 @@ import torch
 
 from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, render
 
-SEQ = "lab"
-FOTOGRAMMA = 56
-VISTA = 56                                     # fotogramma esportato da cui si guarda la scena
+SEQ = "stanza"
+FOTOGRAMMA = 120
+VISTA = 120                                    # fotogramma esportato da cui si guarda la scena
 SCENA = f"export/{SEQ}_scena.npz"
 BIANCO = torch.ones(3, device="cuda")
 

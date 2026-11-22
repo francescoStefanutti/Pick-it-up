@@ -25,8 +25,8 @@ from scipy.spatial.transform import Rotation, Slerp
 from hugs.cfg.constants import SMPL_PATH
 from hugs.models.modules.smpl_layer import SMPL
 
-SEQ = "lab"
-FOTOGRAMMA = 56
+SEQ = "stanza"
+FOTOGRAMMA = 120
 BRACCIO = [14, 17, 19, 21]               # clavicola, spalla, gomito, polso destri
 SCHIENA = [3, 6, 9]                      # spina: permette all'avatar di chinarsi sul tavolo
 ARTICOLAZIONI = BRACCIO + SCHIENA
@@ -88,7 +88,7 @@ posa_presa1 = ik(bersaglio, posa0, posa0, spostamento_presa, PASSI_PRESA)
 # secondo passaggio, regolarizzato verso se stesso: la mano arriva davvero sul bersaglio, cosi' il sollevamento
 # (regolarizzato verso la posa di presa) non parte con uno scatto
 posa_presa = ik(bersaglio, posa_presa1, posa_presa1, spostamento_presa, PASSI_PRESA)
-cm = 100 / scala
+cm = float(loc["cm_per_unita"])                     # cm per unita' (mediana di smpl_scale, come in localizza.py)
 for nome, p in [("primo", posa_presa1), ("secondo", posa_presa)]:
     mano = scheletro_nella_scena(p, spostamento_presa)[0][MANO].detach().numpy()
     print(f"posa di presa, {nome} passaggio: mano a {np.linalg.norm(mano - bersaglio) * cm:.1f} cm dal bersaglio")

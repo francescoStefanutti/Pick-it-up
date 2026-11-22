@@ -25,8 +25,8 @@ from scipy.spatial.transform import Rotation
 from hugs.cfg.constants import SMPL_PATH
 from hugs.models.modules.smpl_layer import SMPL
 
-SEQ = "lab"
-FOTOGRAMMA = 56
+SEQ = "stanza"
+FOTOGRAMMA = 120
 BRACCIO = [14, 17, 19, 21]             # clavicola, spalla, gomito, polso destri
 SCHIENA = [3, 6, 9]                    # spina: permette all'avatar di chinarsi sul tavolo
 ARTICOLAZIONI = BRACCIO + SCHIENA      # le articolazioni che l'IK puo' ruotare

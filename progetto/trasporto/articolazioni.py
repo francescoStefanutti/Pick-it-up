@@ -21,9 +21,9 @@ import torch
 from hugs.cfg.constants import SMPL_PATH                 # dove sono i file del modello SMPL
 from hugs.models.modules.smpl_layer import SMPL           # lo stesso modello SMPL che usa HUGS
 
-SEQ = "lab"
-FOTOGRAMMA = 56            # numero del fotogramma nel video (lo stesso di localizza.py e ik.py)
-VICINO = 1.0               # raggio entro cui una gaussiana conta come “vicina” a un’articolazione
+SEQ = "stanza"
+FOTOGRAMMA = 120           # numero del fotogramma nel video (lo stesso di localizza.py e ik.py)
+VICINO_CM = 12.0           # raggio entro cui una gaussiana conta come “vicina” a un’articolazione (in cm, non in unita' della scena)
 BRACCIO = {14: "clavicola dx", 17: "spalla dx", 19: "gomito dx", 21: "polso dx", 23: "mano dx"}     # associo agli indici delle osse che mi interessano i loro nomi
 
 # parametri SMPL del fotogramma: le stesse righe che legge HUGS (hugs/datasets/neuman.py, righe 200 e 376-380)
@@ -56,10 +56,10 @@ persona = f["human_xyz"]  # centri delle gaussiane
 print(f"fotogramma {FOTOGRAMMA}: smpl_scale {scala:.3f} -> 1 unita' = {cm_per_unita:.1f} cm")
 for j, nome in BRACCIO.items():
     d = np.linalg.norm(persona - articolazioni[j], axis=1)    # distanza di ogni gaussiana dall'articolazione
-    vicine = persona[d < VICINO]    # Solo quelle entro 1 unità sono considerate vicine
+    vicine = persona[d < VICINO_CM / cm_per_unita]    # solo quelle entro VICINO_CM sono considerate vicine
     scarto = np.linalg.norm(vicine.mean(axis=0) - articolazioni[j])   # calcolo il centro delle gaussiane vicine, e quanto dista dall’articolazione.
     print(f"{j:2d} {nome:13s} gaussiana piu' vicina a {d.min() * cm_per_unita:4.1f} cm, "
-          f"{len(vicine):5d} gaussiane entro {VICINO * cm_per_unita:.0f} cm, il loro centro a {scarto * cm_per_unita:4.1f} cm")
+          f"{len(vicine):5d} gaussiane entro {VICINO_CM:.0f} cm, il loro centro a {scarto * cm_per_unita:4.1f} cm")
 
 # telecamera del fotogramma, dalla convenzione Inria (render_gsplat qui non si puo' importare: in `hugs` non c'e' gsplat)
 W, H = int(f["cam_image_width"]), int(f["cam_image_height"])

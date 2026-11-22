@@ -17,8 +17,8 @@ import torch
 
 from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, render
 
-SEQ = "lab"
-FOTOGRAMMA = 56
+SEQ = "stanza"
+FOTOGRAMMA = 120
 ALTRA_VISTA = 84           # fotogramma esportato che vede la persona dalla direzione piu' diversa (14 gradi in lab)
 BIANCO = torch.ones(3, device="cuda")
 

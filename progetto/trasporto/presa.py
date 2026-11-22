@@ -26,9 +26,9 @@ from progetto.esportazione.export_utils import _frame_data, _human, _put_camera,
 # _human: le gaussiane della persona in una posa data (lo skinning di HUGS)	
 # _put_gaussians, _put_camera: mettono gaussiane e telecamera in un dizionario con i nomi human_*, cam_
 
-SEQ = "lab"
-FOTOGRAMMA = 56
-MODELLO = "output/pretrained_models/lab"       # cartella del modello di HUGS addestrato sulla sequenza
+SEQ = "stanza"
+FOTOGRAMMA = 120
+MODELLO = "output/pretrained_models/stanza_transl"      # cartella del modello di HUGS addestrato sulla sequenza
 MANO, POLSO = 23, 21                           # articolazioni della mano destra
 
 # 1. HUGS come in export_gaussians.py: configurazione dell'addestramento in modalita' valutazione e ultimi pesi salvati (nella cartella del modello o nella sua ckpt/, dove li mette un addestramento nostro)

@@ -22,9 +22,9 @@ from hugs.cfg.config import cfg as cfg_predefinita
 from hugs.trainer import GaussianTrainer
 from progetto.esportazione.export_utils import _frame_data, _human, _put_camera, _put_gaussians
 
-SEQ = "lab"
-FOTOGRAMMA = 56
-MODELLO = "output/pretrained_models/lab"       # cartella del modello di HUGS addestrato sulla sequenza
+SEQ = "stanza"
+FOTOGRAMMA = 120
+MODELLO = "output/pretrained_models/stanza_transl"      # cartella del modello di HUGS addestrato sulla sequenza
 
 # HUGS come in presa.py: configurazione dell'addestramento in modalita' valutazione e ultimi pesi salvati
 cfg = OmegaConf.merge(cfg_predefinita, OmegaConf.load(f"{MODELLO}/config_train.yaml"))
