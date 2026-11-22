@@ -152,12 +152,12 @@ Il prodotto finale è l'animazione: l'avatar si avvicina, prende l'oggetto e lo 
 l'oggetto è ricostruito. Ogni script va pensato per quello. Alcuni script, o parti di script, servono solo come
 verifica durante lo sviluppo: andranno tolti o trasformati nella versione definitiva (per ora non si tocca niente).
 - `progetto/neuman/confronta_conversione.py`: solo confronto con i dati originali di NeuMan.
-- `progetto/trasporto/disegna_presa.py`: controllo con un'immagine ferma della posa di presa; la sua logica di disegno
-  (persona + scena con `render`) verrà riusata in `video.py`.
-- `progetto/trasporto/presa.py`: oggi riveste una sola posa; nell'animazione dovrà rivestire tutte le pose di una
-  sequenza, caricando HUGS una sola volta e salvando un `.npz` per posa.
-- Controlli dentro gli script (differenza dei parametri e controllo della mano in `presa.py`, immagini di controllo in
-  `articolazioni.py`, `ik.py`, `localizza.py`): da tenere finché sviluppiamo, poi da valutare uno per uno.
+- ~~`progetto/trasporto/disegna_presa.py`~~ e ~~`progetto/trasporto/presa.py`~~: tolti il 22 novembre (sostituiti da
+  `video.py` e `veste.py`; restano nella storia di git).
+- `progetto/trasporto/ik.py`: la catena non lo usa più (`sequenza.py` contiene la stessa IK); utile come controllo
+  veloce della posa di presa.
+- Controlli dentro gli script (immagini di controllo in `articolazioni.py`, `ik.py`, `localizza.py`): da tenere finché
+  sviluppiamo, poi da valutare uno per uno.
 
 ## 2026-11-16 · localizza.py: scala da smpl_scale e rumore del tavolo
 - Cosa: tolto `CM_PER_UNITA = 12` scritto a mano: la scala si calcola da `smpl_scale` del fotogramma `FOTO` (`100 / scala`, come in `articolazioni.py`). `localizza.py` salva anche `cm_per_unita` e `dispersione_tavolo` (deviazione standard della distanza dal piano delle gaussiane del tavolo trovate dal RANSAC) in `export/<SEQ>_localizzazione.npz`.

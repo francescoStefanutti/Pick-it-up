@@ -29,7 +29,7 @@ SEQ = "stanza"
 FOTOGRAMMA = 120
 MODELLO = "output/pretrained_models/stanza_transl"      # cartella del modello di HUGS addestrato sulla sequenza
 
-# 1. HUGS come in presa.py: configurazione dell'addestramento in modalita' valutazione e ultimi pesi salvati (nella cartella del modello o nella sua ckpt/, dove li mette un addestramento nostro)
+# 1. HUGS come in export_gaussians.py: configurazione dell'addestramento in modalita' valutazione e ultimi pesi salvati (nella cartella del modello o nella sua ckpt/, dove li mette un addestramento nostro)
 cfg = OmegaConf.merge(cfg_predefinita, OmegaConf.load(f"{MODELLO}/config_train.yaml"))      # HUGS ricostruisce il modello esattamente come era quando e' stato addestrato
 cfg.eval = True                                                                             # dice a HUGS che non vogliamo addestrare
 cfg.logdir = cfg.logdir_ckpt = MODELLO                                                      # le cartelle in cui HUGS cerca configurazione e pesi
