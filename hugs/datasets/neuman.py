@@ -84,6 +84,8 @@ def mocap_path(scene_name):
         return './data/SFU/0008/0008_ChaCha001_poses.npz', 0, 1000, 4
     elif os.path.basename(scene_name) == 'stanza':   # modifica del gruppo, come lab
         return './data/SFU/0008/0008_ChaCha001_poses.npz', 0, 1000, 4
+    elif os.path.basename(scene_name) == 'persona':  # modifica del gruppo (stanza2): solo per il dataset di animazione
+        return './data/SFU/0008/0008_ChaCha001_poses.npz', 0, 1000, 4
     else:
         raise ValueError('Define new elif branch')
 
@@ -188,6 +190,14 @@ def rendering_caps(scene_name, nframes, scene):
         start_id = 120
         for i in range(nframes):
             temp = copy.deepcopy(scene.captures[start_id])
+            x_offset = temp.cam_pose.right * 0.4 * np.cos(i / nframes * 2 * np.pi)
+            y_offset = temp.cam_pose.up * 0.01 * np.sin(i / nframes * 2 * np.pi)
+            temp.cam_pose.camera_center_in_world = temp.cam_pose.camera_center_in_world + x_offset + y_offset
+            dummy_caps.append(temp)
+    elif os.path.basename(scene_name) == 'persona':  # modifica del gruppo (stanza2): orbita attorno al primo fotogramma
+        dummy_caps = []
+        for i in range(nframes):
+            temp = copy.deepcopy(scene.captures[0])
             x_offset = temp.cam_pose.right * 0.4 * np.cos(i / nframes * 2 * np.pi)
             y_offset = temp.cam_pose.up * 0.01 * np.sin(i / nframes * 2 * np.pi)
             temp.cam_pose.camera_center_in_world = temp.cam_pose.camera_center_in_world + x_offset + y_offset

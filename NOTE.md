@@ -402,3 +402,167 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
   inclina durante il sollevamento (segue la rotazione del polso), i piedi fantasma della scena v2, la macchia sotto il
   rotolo (da riempire).
 - Prossimo passo: riempimento con lo splat del tavolo vuoto.
+
+## 2026-11-23 · Cambio di piano: riprese separate (stanza2) e controllo dei video A e B
+- Cosa: nuova sequenza `stanza2`; `stanza` resta com'è come base funzionante. Scena senza persone da `A_stanza.mp4`,
+  tavolo vuoto da `B_tavolo_vuoto.mp4` (stessa sessione), persona da un video dedicato `C_persona.mp4` (da girare).
+  Avatar messo nella scena da noi: SMPL è in metri, servono solo scala, pavimento, posizione e posa di partenza.
+  Workflow: 1. un COLMAP con A e B insieme (stesso mondo, `allinea_tavolo.py` non serve); 2. riferimento metrico con
+  gli angoli del tavolo triangolati e Umeyama verso le misure col metro (origine nell'angolo di riferimento, z in su);
+  3. gsplat della scena da A e del tavolo vuoto da B; 4. selezione, `localizza.py`, `rimuovi.py`, `riempi.py`;
+  5. NeuMan + HUGS su C sulla VM, solo per l'avatar; 6. script nuovo per posizionare l'avatar (stessa uscita di
+  `articolazioni.py`), poi `sequenza.py`, `veste.py`, `video.py`.
+- Perché: l'avatar di `stanza` non soddisfa (pose di ROMP imprecise, persona piccola o coperta dal tavolo) e nella
+  scena restano residui della persona (piedi fantasma).
+- Controllo dei video (in `data/riprese/`, non in `data/riprese/nuove/`; script di prova non nel repository,
+  fogli in `output/progetto/riprese/anteprima_A.jpg` e `anteprima_B.jpg`):
+  - tutti e due: Xiaomi 13, H.264 3840x2160 con rotazione di 90° (cioè verticali 2160x3840), 30 fps (frequenza
+    leggermente variabile, media 30,003), 62 Mbit/s; A 135,1 s, 4054 fotogrammi, 1,06 GB; B 92,5 s, 2776, 0,73 GB;
+  - nitidezza (varianza del laplaciano a 1080x1920, rispetto alla mediana di 0,5 s): nessun fotogramma o tratto mosso;
+    la nitidezza assoluta dipende dal contenuto (muro bianco basso, primi piani alti);
+  - luminosità: nessun salto tra fotogrammi consecutivi (massimo 0,9 livelli su 255), ma esposizione e bilanciamento
+    del bianco automatici: luminosità media 113–209 e tinta R/B 1,02–1,24 a seconda della vista (più calda verso le
+    finestre). Dalla stessa vista A e B coincidono (inizio e fine: R/B 1,12 / 1,11 / 1,11, luminosità ~125);
+  - persone: nessuna persona, piede o riflesso nei fogli e negli ingrandimenti (finestre comprese); però nei primi
+    piani c'è **l'ombra morbida di chi filma** sul tavolo (bordo dritto che si sposta con il telefono), chiara in A
+    tra ~59 e 68 s attorno alla scatola, probabile anche nei primi piani di B (60–80 s);
+  - oggetti in A: borraccia verde, flacone bianco, scatola di gessetti; **nessun rotolo**.
+- Prossimo passo: piano dei punti 1–3 (sotto), misure col metro dal gruppo.
+- Piano proposto per i punti 1–3 (tutto sul PC, niente VM; da approvare):
+  0. `progetto/riprese/estrai_fotogrammi.py` (cv, nuovo): il fotogramma più nitido ogni 10 (3 al secondo, ~400 da A
+     e ~280 da B), a 1080x1920, in `data/stanza2/immagini/A/` e `B/`. ~10 min.
+  1. `progetto/colmap/congiunto.py` (nuovo, ambiente conda nuovo `colmap` con `pycolmap` da pip, per non toccare numpy
+     di `cv`): estrazione SIFT, accoppiamento esaustivo, mapper, raddrizzamento in PINHOLE, modello in testo, in
+     `data/stanza2/colmap/`. Una telecamera per cartella. Su CPU (22 core): ~30–90 min da misurare; se troppo lento,
+     COLMAP per Windows con CUDA. Controlli: tutte le immagini registrate, un modello solo, errore < 1,5 px.
+  2. `progetto/riferimento/metro.py` (cv, nuovo): clic sugli angoli del tavolo in due viste (costanti `CLIC` come in
+     `seleziona_rotolo.py`), triangolazione DLT, Umeyama verso le misure in cm; il modello COLMAP si porta **in metri**
+     (origine nell'angolo di riferimento, z in su), così l'avatar SMPL non ha bisogno di scala e `cm_per_unita` = 100.
+     Pavimento: piano orizzontale dai punti più bassi, controllato con l'altezza del tavolo misurata. Uscite:
+     `data/stanza2/colmap/metrico/` e `export/stanza2_riferimento.npz`. Controlli: scarto degli angoli in cm, lati e
+     diagonali del tavolo, angolo tra la normale del tavolo e z.
+  3. `progetto/scena/addestra_scena.py`: sorgente nuova `"colmap"` (modello in testo + cartella A o B, nessuna
+     maschera, una vista ogni 8 per la valutazione, immagini a 720x1280). Uscite `export/stanza2_scena.npz` e
+     `export/stanza2_tavolo_vuoto.npz`, ~30–40 min ciascuna. Poi `progetto/scena/esporta_camere.py` (nuovo): le
+     telecamere nel formato `cam_*` di `export/<SEQ>_fotogrammi/NNNNN.npz` per gli script a valle. Con le unità in
+     metri `near_plane` di `render_gsplat.py` (0,2) va abbassato. Possibile correzione di colore per immagine
+     (guadagno e scarto per canale) se esposizione e bilanciamento automatici lasciano macchie.
+
+## 2026-11-23 · stanza2: estrazione dei fotogrammi e tratti con l'ombra
+- Cosa: `progetto/riprese/estrai_fotogrammi.py` (nuovo): il fotogramma più nitido ogni 10 (varianza del laplaciano),
+  1080x1920, nome = indice nel video. A: 406 immagini, B: 278, in `data/stanza2/immagini/{A,B}/` (1,4 GB, 12 min su CPU).
+- Decisioni del gruppo: oggetto = scatola di gessetti (selezione provvisoria a parallelepipedo, misure in arrivo);
+  correzione di colore per immagine da subito; COLMAP sequenziale con il vocabolario (niente esaustivo);
+  gsplat a 1080x1920 se la memoria basta, altrimenti 720x1280.
+- Ombra di chi filma, guardando le immagini estratte: netta in A da 01766 a 02040 (58,9–68,0 s, primi piani della
+  scatola); più sfumata nei primi piani di borraccia e flacone (A 68–80 s) e del tavolo vuoto (B 63,5–73,5 s,
+  01909–02200). Le immagini con l'ombra restano nel COLMAP (aiutano la registrazione) e si escludono solo
+  dall'addestramento di gsplat, dopo aver controllato con le telecamere ricostruite che la scatola resti vista da
+  tutti i lati.
+- Prossimo passo: ambiente `colmap` (`pycolmap-cuda12` 4.2.1) e prova di velocità su ~60 immagini.
+
+## 2026-11-23 · stanza2: COLMAP congiunto di A e B
+- Cosa: ambiente conda nuovo `colmap` (Python 3.10, `pycolmap-cuda12` 4.2.1, numpy 2.2, imageio) e
+  `progetto/colmap/congiunto.py`: SIFT sulla GPU (fino a 8.192 punti, senza forma affine e domain size pooling, che
+  vanno solo su CPU), una telecamera SIMPLE_RADIAL per cartella, abbinamento sequenziale (10 vicine + quadratico) con
+  chiusura dei giri ogni 10 immagini (vocabolario `data/colmap/vocab_tree_faiss_flickr100K_words256K.bin`, 72 MB),
+  ricostruzione incrementale, raddrizzamento in PINHOLE e modello in testo in `data/stanza2/colmap/raddrizzate/`.
+- Risultato: un solo modello, **684/684 immagini** (A 406, B 278), 218.638 punti, errore medio 0,86 px (mediano per
+  punto 0,61), telecamere PINHOLE 1080x1928, f 1555 (A) e 1557,5 (B). Vista dall'alto coerente
+  (`output/progetto/riprese/colmap_dall_alto.png`): pareti dritte, giri di A e B attorno al tavolo.
+- Tempi: estrazione 50 s, abbinamento 5,5 min, ricostruzione 52 min, raddrizzamento 1 min (totale ~1 h).
+- Problemi e soluzioni: la ricostruzione incrementale è quasi sequenziale (in media ~6 thread su 22) e pesante con
+  ~1.800–3.000 punti per immagine. Per il video C: 4.096 punti per immagine o la ricostruzione globale (GLOMAP,
+  `pycolmap.global_mapping`), molto più veloce.
+- Prossimo passo: riferimento metrico (servono le misure col metro); intanto `addestra_scena.py` con la sorgente
+  `"colmap"` (lo splat si porta poi in metri con una similitudine esatta).
+
+## 2026-11-24 · stanza2: riferimento metrico (metro.py)
+- Misure col metro (fogli A4 21,0x29,7 e A3 29,7x42,0): tavolo l1 = 42 + 7,3 = 49,3 cm, l2 = 3·42 + 3 = 129,0 cm,
+  altezza ≈ 42 + 32 = 74 cm (fino alla superficie). Oggetti, centro della base da AD (angolo avanti-destra visto dal
+  primo fotogramma di A): scatola (21,0; 29,7), base 9,0 x 10,6 (10,6 lungo l2), alta 8,6; borraccia (21,0; 64,5),
+  diametro massimo 7,0, alta 26,4; flacone (21,0; 99,3), ellisse 5,8 x 9,5 (asse lungo lungo l2), alto 22,3.
+- Cosa: `progetto/riferimento/metro.py`: 4 angoli del piano cliccati in 3–5 viste di A (lette con griglie ingrandite),
+  DLT, Umeyama verso le misure. Riferimento in **metri**: origine AD, x lungo l1 verso il fondo, y lungo l2 verso
+  sinistra, z in su; tavolo a z = 0. Uscite: `data/stanza2/colmap/metrico/` (cameras, images, points3D in testo;
+  proiezioni identiche all'originale, differenza 1e-3 px) ed `export/stanza2_riferimento.npz`.
+- Risultati: 1 unità di COLMAP = 32,78 cm; scarto degli angoli 0,1–0,2 cm; lati 49,2/49,5 e 129,2/128,8 cm,
+  diagonali 138,1/138,1 (attese 138,1); **rapporto l2/l1 2,614 contro 2,617 misurato** (controllo indipendente dalla
+  scala). Punti sparsi: piano del tavolo a 0,54° da z e +13 mm, pavimento a −76,1 cm (misura "circa" 74); centro dei
+  punti attorno agli oggetti entro ~1 cm dalle misure (scatola 20,6/29,3 contro 21,0/29,7).
+- Problemi e soluzioni: `repr` con numpy 2 scrive `np.float64(...)` nei file di testo → `str(float(v))`; l'altezza
+  degli oggetti dai punti sparsi non è affidabile (punti spuri sopra), tolta dai controlli. Scarto di 16,5 px di AD
+  nella vista 03120 (clic poco preciso sullo spessore del piano), senza effetto sul risultato.
+- Prossimo passo: `addestra_scena.py` con la sorgente `"colmap"` sul modello in metri.
+
+## 2026-11-24 · stanza2: scene gsplat sulla VM (A e B) e nuvole
+- Cosa: VM `scena-t4` (us-central1-b, n1-standard-4 + T4): in Europa e negli USA L4 e T4 esaurite per ore, VM creata
+  dal ciclo `progetto/vm/stanza2/crea_vm.sh` (ogni 10 min, L4 poi T4) con `avvio.sh` come script di avvio;
+  `catena_scena.sh` in tmux: dati dal bucket, ambiente cv (`installa_cv.sh` ora installa anche Miniconda e tmux),
+  A e poi B, risultati nel bucket (CRC32C). Account della VM: `storage.objectAdmin` solo sul bucket.
+  A: 3,54 M gaussiane, 90 min, picco 5,8 GB; PSNR 20,09 / SSIM 0,855 (24,78 / 0,888 con colore adattato).
+  B: 2,23 M gaussiane, 72 min; PSNR 21,07 / 0,878 (26,49 / 0,900). Guadagno di colore per immagine 0,6–1,16
+  (esposizione automatica; i valori bassi tra 47 e 50 s e verso 85 s).
+- Problemi e soluzioni: (1) il pacchetto da 1,6 GB caricato a pezzi non ha MD5 nel bucket → controllo con CRC32C;
+  (2) tmux lanciato dallo script di avvio viene chiuso da systemd a fine script → catena rilanciata via SSH, `avvio.sh`
+  corretto con `systemd-run` (non ancora provato); (3) su richiesta la VM non si spegne da sola: sostituto di
+  `shutdown` in `/usr/local/sbin` finché esiste `/home/scena/non_spegnere`.
+- Nuvole di A: gaussiane di ~1 cm, spesso opache, a 10–90 cm davanti alle telecamere, soprattutto davanti alla
+  lavagna (scura, lucida). Contare le viste che le inquadrano non serve (PSNR peggiora). `progetto/scena/pulisci_scena.py`:
+  scavo dello spazio libero con i punti di COLMAP (cella 16 px, più vicine di 0,7 volte il punto osservato in ≥3 viste
+  e ≥50% delle provate): tolte 83.568 (2,4%, 800 sul tavolo); PSNR 26,24 → 27,80 (render con near 0,2), viste
+  00004 e 00012 pulite, ma alcune viste −4/−5,5 dB (dietro le nuvole non c'è niente di imparato). Dal giro di
+  telecamere virtuali attorno al tavolo (1,6 m, occhi a 1,6 m da terra) restano molte nuvole: la pulizia non basta
+  per viste lontane dal percorso del telefono.
+- B nel volume del riempimento: pulito (11 gaussiane violano lo spazio libero); il piano bianco è "spesso" (gaussiane
+  fino a 5–7 cm sopra z = 0, colore del tavolo, alla profondità della superficie).
+- Prossimo passo: decidere tra video da viste vicine al percorso registrato (pulite) e riaddestramento di A con
+  regolarizzazione (profondità dei punti sparsi + scavo durante l'addestramento).
+
+## 2026-11-24 · stanza2: COLMAP denso e riaddestramento di A contro le nuvole (A_denso)
+- Cosa: sulla VM `scena-t4` (tenuta sempre accesa su richiesta): `progetto/colmap/denso.py` (patch match di pycolmap
+  sulla GPU, immagini di A ridotte a 560x1000, 10 vicine scelte tra le sole immagini di A per punti in comune;
+  fotometrica su 406 in 49 min, geometrica filtrata su 102 in 13 min); `addestra_scena.py` con `VARIANTE=_denso`:
+  punti iniziali anche dalle profondità dense, perdita sulla disparità dei punti COLMAP osservati (peso 0,1), scavo
+  dello spazio libero ogni 1.000 passi su 40 viste (`gsplat.strategy.ops.remove`); `MAX_GAUSSIANE` facoltativo.
+  Catene: `progetto/vm/stanza2/catena_densa.sh`, `catena_addestra_denso.sh`, `riprendi_denso.sh`,
+  `catena_confronto.sh`; confronto con `progetto/scena/confronta_scene.py`.
+- Risultati (47 viste tenute da parte, render con near 0,2; colore adattato): A 26,24 / SSIM 0,900; A pulita
+  (pulisci_scena.py) 27,80 / 0,913; **A_denso 31,97 / 0,941**, vista peggiore 25,6 (prima 12,9). Viste 00004 e
+  00012: 36,2 e 35,4. Giro di telecamere virtuali attorno al tavolo: A_denso pulita da tutte le 8 direzioni (piccoli
+  resti ai bordi verso le finestre), mentre A e A pulita avevano grandi nuvole. 6,6 M gaussiane, 1,56 GB.
+- Problemi e soluzioni: pycolmap sulla VM voleva libSM e libICE (apt); con i punti densi le gaussiane crescevano di
+  ~0,5 M ogni 1.000 passi → ripresa dal passo 10.000 con tetto a 7 M, poi memoria esaurita al passo 12.000 (divisione
+  delle gaussiane con memoria frammentata) → ripresa dal 10.000 con tetto 6,5 M e `expandable_segments`: 9,8 GB stabili.
+- Prossimo passo: scaricare A_denso sul PC (1,56 GB) e usarlo al posto di A pulita; decidere se rifare B allo stesso modo.
+
+## 2026-11-24 · stanza2: catena della persona (video C) sulla VM
+- Cosa: `progetto/vm/persona/catena_persona.sh` in tmux sulla VM `scena-t4` (disco portato a 200 GB): codice, Docker
+  con la GPU, immagine `neuman` (nostro Dockerfile) e ambiente `hugs` in parallelo, SMPL e ChaCha dal bucket
+  (`persona/`); aspetta `persona/C_persona.mp4` nel bucket; fotogrammi 720x1280, il più nitido ogni 15 (2 al secondo)
+  o di più per restare sotto 300 (`progetto/persona/estrai_fotogrammi.py`); NeuMan passi 1-4 e 5-10 senza il 7 con le
+  nostre correzioni applicate nel container (`correzioni.sh`: `export_alignment.py`, 10 componenti di forma);
+  `neuman_a_hugs.py` (ora `SEQ` da ambiente); `progetto/persona/controlla_scala.py` (altezza SMPL contro 177 cm,
+  scala di NeuMan); HUGS solo persona (`hugs_human.yaml`, 15.000 passi, spostamento ottimizzato, checkpoint ogni
+  2.500, tetto 524.288 poi 262.144, `max_split_size_mb:128`); cartella `output/modello_persona` e
+  `persona/risultati_persona.tar` nel bucket.
+- Perché: avatar da un video dedicato, ripreso da vicino (cambio di piano del 23 novembre).
+- Regole: la VM non si spegne mai da sola (decisione del gruppo); ogni passo riprova da solo e la catena va avanti
+  anche se un passo fallisce (elenco in `~/log_persona/falliti.txt`); HUGS riuscito se c'è il checkpoint finale.
+- File toccati: HUGS `hugs/datasets/neuman.py` (rami `persona`) e `hugs/trainer/gs_trainer.py` (salva anche le pose
+  per fotogramma, `pose_NNNNNN.pth`), annotati in `CLAUDE.md` (correzioni 7 e 8).
+- Prossimo passo: caricare il video C nel bucket; controllare scala, render di validazione e pose.
+
+## 2026-11-25 · Persona: scala unica e controllo delle sagome
+- Cosa: HUGS fermato al passo 7.000 (PSNR 6,4). La scala di NeuMan crollava a 0,004–0,1 nei fotogrammi 23–67 e 155–190:
+  `export_alignment.py` aveva preso come pavimento un piano di 439 punti **sopra** le telecamere (l'unico "orizzontale"
+  tra gli 8 estratti; il pavimento vero non è ricostruito come piano). `neuman_a_hugs.py` ora usa una scala unica
+  (`SCALA_UNICA`, attiva tranne che per stanza): bacino triangolato dai raggi di tutte le telecamere, scala = distanza
+  nella scena / distanza di ROMP in metri, mediana **2,084** (5–95%: 1,92–2,25); ogni allineamento riscalato attorno al
+  centro della telecamera (proiezione invariata). Coerente con la stanza: telecamera a 1,47 m da terra, soffitto a 2,7 m.
+  Il "gruppo buono" di NeuMan (mediana 1,65) dipendeva dallo stesso piano sbagliato: non usato.
+- Controllo: `progetto/persona/controlla_sagome.py`: IoU sagoma SMPL–maschera mediana 0,785, minimo 0,64 → nessun
+  fotogramma sotto 0,6; lati: fronte 89, fianco sinistro 57, destro 54, spalle 51 (la telecamera fa due giri).
+- HUGS: `validate` calcola anche il PSNR dentro la maschera (correzione 9 in `CLAUDE.md`).
+- Problemi e soluzioni: `cv2.fillPoly` con tutti i triangoli insieme lascia buchi (pari-dispari): un triangolo alla volta.
+- Prossimo passo: rilanciare HUGS con la nuova conversione.

@@ -111,6 +111,13 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 6. `hugs/datasets/neuman.py`, `load_data_to_cuda` e `__getitem__` (branch `conversione`): immagini e maschere tenute
    sulla GPU in uint8 e riportate in float [0, 1] quando si leggono (valori identici, 4 volte meno memoria), per
    addestrare su ~300 fotogrammi con la T4. Nota: HUGS non salva nel checkpoint le pose ottimizzate per fotogramma.
+7. `hugs/datasets/neuman.py` (24 novembre, stanza2): rami `persona` in `mocap_path` (ChaCha, solo per il dataset di
+   animazione che HUGS crea comunque) e `rendering_caps` (orbita attorno al primo fotogramma).
+8. `hugs/trainer/gs_trainer.py`, `save_ckpt` (24 novembre): accanto a `human_NNNNNN.pth` salva `pose_NNNNNN.pth` con
+   `body_pose`, `global_orient` (rotazioni 6D, come le tiene HUGS), `transl` e `betas` per fotogramma di addestramento.
+9. `hugs/trainer/gs_trainer.py`, `validate` (25 novembre): in modalità `human` le metriche di HUGS confrontano l'avatar
+   su sfondo nero con la foto intera (PSNR ~6, senza significato); aggiunto `HUGS_MASCHERA_PSNR`, solo sui pixel
+   della maschera della persona.
 
 Valutazione di `lab` con i modelli pre-addestrati: PSNR 26,0 / SSIM 0,92 / LPIPS 0,07 (immagine intera),
 PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funzionante.
@@ -198,8 +205,21 @@ Note:
 
 ## Compito attuale
 
-La catena su `stanza` con il modello 2 e la scena gsplat v2: selezione, localizzazione, rimozione e riempimento,
-animazione. La VM `neuman-t4` è stata cancellata il 20 novembre.
+**Cambio di piano (23 novembre): nuova sequenza `stanza2`** con riprese separate; `stanza` resta com'è come base
+funzionante (non toccarla). Motivo: avatar di `stanza` impreciso (pose di ROMP, persona piccola o coperta dal tavolo) e
+residui della persona nella scena (piedi fantasma).
+- Video in `data/riprese/` (non in git): `A_stanza.mp4` (stanza con gli oggetti, nessuna persona), `B_tavolo_vuoto.mp4`
+  (stessa sessione, senza oggetti), `C_persona.mp4` (persona da vicino, da girare). Xiaomi 13, 4K verticali, 30 fps,
+  esposizione e bilanciamento del bianco automatici. Oggetti in A: borraccia, flacone, scatola di gessetti (nessun
+  rotolo). Nei primi piani c'è l'ombra di chi filma sul tavolo. Controllo completo in `NOTE.md` (23 novembre).
+- Workflow: 1. un COLMAP con A e B insieme (stesso mondo, niente `allinea_tavolo.py`); 2. riferimento metrico dagli
+  angoli del tavolo triangolati + Umeyama verso le misure col metro (origine nell'angolo di riferimento, z in su);
+  3. gsplat della scena da A e del tavolo vuoto da B; 4. selezione, `localizza.py`, `rimuovi.py`, `riempi.py`;
+  5. NeuMan + HUGS su C sulla VM, solo per l'avatar; 6. script nuovo che mette l'avatar nella scena (stessa uscita di
+  `articolazioni.py`), poi `sequenza.py`, `veste.py`, `video.py`. Piano dettagliato dei punti 1–3 in `NOTE.md`.
+
+Prima del cambio: la catena su `stanza` con il modello 2 e la scena gsplat v2 (selezione, localizzazione, rimozione,
+riempimento fino al gradino 3, animazione). La VM `neuman-t4` è stata cancellata il 20 novembre.
 
 In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
 (La localizzazione, `progetto/localizzazione/COMPITO.md`, è fatta sul branch `localizzazione`, non ancora unita.)

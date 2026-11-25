@@ -396,7 +396,13 @@ class GaussianTrainer():
         
         if self.human_gs:
             torch.save(self.human_gs.state_dict(), f'{self.cfg.logdir_ckpt}/human_{iter_s}.pth')
-            
+            # modifica del gruppo: anche le pose per fotogramma ottimizzate (rotazioni in 6D, come le tiene HUGS),
+            # nell'ordine dei fotogrammi di addestramento; state_dict() non le contiene
+            pose = {k: getattr(self.human_gs, k).detach().cpu() for k in ('body_pose', 'global_orient', 'transl', 'betas')
+                    if isinstance(getattr(self.human_gs, k, None), torch.Tensor)}
+            if pose:
+                torch.save(pose, f'{self.cfg.logdir_ckpt}/pose_{iter_s}.pth')
+
         if self.scene_gs:
             torch.save(self.scene_gs.state_dict(), f'{self.cfg.logdir_ckpt}/scene_{iter_s}.pth')
             self.scene_gs.save_ply(f'{self.cfg.logdir}/meshes/scene_{iter_s}_splat.ply')
@@ -519,7 +525,12 @@ class GaussianTrainer():
                 metrics['hugs_human_psnr'].append(psnr(cropped_image, cropped_gt_image).mean().double())
                 metrics['hugs_human_ssim'].append(ssim(cropped_image, cropped_gt_image).mean().double())
                 metrics['hugs_human_lpips'].append(self.lpips(cropped_image.clip(max=1), cropped_gt_image).mean().double())
-            
+                # modifica del gruppo (25 novembre): in modalita' human l'avatar e' su sfondo nero e la foto no, quindi
+                # le metriche sopra misurano soprattutto lo sfondo; qui il PSNR solo sui pixel della maschera della persona
+                m = data['mask'][None]
+                mse = (((image - gt_image) ** 2) * m).sum() / (3 * m.sum()).clamp_min(1)
+                metrics.setdefault('hugs_maschera_psnr', []).append((-10 * torch.log10(mse)).double())
+
             if len(log_img) > 0:
                 log_img = torchvision.utils.make_grid(log_img, nrow=len(log_img), pad_value=1)
                 torchvision.utils.save_image(log_img, f'{self.cfg.logdir}/val/human_{iter_s}_{idx:03d}.png')
