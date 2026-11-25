@@ -105,7 +105,7 @@ TENTATIVO=0
 hugs() {
     TENTATIVO=$((TENTATIVO + 1))
     local maxg=524288; [ $TENTATIVO -gt 1 ] && maxg=262144     # dopo un errore: meno gaussiane (memoria)
-    source ~/miniconda3/etc/profile.d/conda.sh && conda activate hugs && cd ~/ml-hugs &&
+    source ~/miniconda3/etc/profile.d/conda.sh && conda activate hugs && cd ~/ml-hugs || return 1
     nvidia-smi --query-gpu=timestamp,memory.used,memory.total,utilization.gpu --format=csv -l 30 > $L/hugs_gpu_$TENTATIVO.csv &
     local smi=$!
     PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:128 python -u main.py --cfg_file cfg_files/release/neuman/hugs_human.yaml \
