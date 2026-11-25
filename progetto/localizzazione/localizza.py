@@ -11,27 +11,41 @@ Passi:
   C. assi dritti: verticale = normale del tavolo, i due orizzontali con la PCA sul piano
   D. punto di presa sul lato rivolto alla persona, a meta' altezza
 
+stanza2 (SEQ=stanza2): la scena e' gia' in metri (metro.py), quindi 1 unita' = 100 cm; telecamere da COLMAP in metri
+(progetto/comune/colmap_metrico.py) invece che dai fotogrammi esportati da HUGS; la persona e' l'avatar messo nella
+scena da posiziona.py (bacino dello scheletro) invece delle gaussiane della persona del fotogramma.
+
 Uso (ambiente cv, dalla cartella ml-hugs):
     python -m progetto.localizzazione.localizza
+    SEQ=stanza2 python -m progetto.localizzazione.localizza
 """
 import glob
 import os
 
+import matplotlib
+matplotlib.use("Agg")
+import imageio.v2 as imageio
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
+from progetto.comune.colmap_metrico import IMMAGINI, viste_metriche
 from progetto.comune.render_gsplat import camera_from_npz, covariances
 
-SEQ = "stanza"
-FOTO = 120                 # fotogramma di riferimento che serve per la posizione della persona e per il disegno di controllo
+SEQ = os.environ.get("SEQ", "stanza")
+METRICO = SEQ == "stanza2"   # scena in metri, riferimento di metro.py
+FOTO = 120                 # stanza: fotogramma di riferimento per la posizione della persona e per il disegno di controllo
+VISTA = "A/00000.png"      # stanza2: foto di A per il disegno di controllo
 
-# scala della scena: SMPL e' in metri, smpl_scale li porta in unita' della scena. Mediana su tutti i fotogrammi:
-# il valore di un solo fotogramma puo' essere sbagliato (in stanza da 1,91 a 2,62, mediana 2,39)
-scala = float(np.median(np.load(f"data/neuman/dataset/{SEQ}/4d_humans/smpl_optimized_aligned_scale.npz")["scale"]))
-cm_per_unita = 100 / scala
-
-scena = np.load(f"export/{SEQ}_scena.npz")      # file con tutte le guassiane che viene da export_scene
+if METRICO:
+    cm_per_unita = 100.0
+    scena = np.load(f"export/{SEQ}_scena_gsplat_A_denso.npz")
+else:
+    # scala della scena: SMPL e' in metri, smpl_scale li porta in unita' della scena. Mediana su tutti i fotogrammi:
+    # il valore di un solo fotogramma puo' essere sbagliato (in stanza da 1,91 a 2,62, mediana 2,39)
+    scala = float(np.median(np.load(f"data/neuman/dataset/{SEQ}/4d_humans/smpl_optimized_aligned_scale.npz")["scale"]))
+    cm_per_unita = 100 / scala
+    scena = np.load(f"export/{SEQ}_scena.npz")      # file con tutte le guassiane che viene da export_scene
 scelti = np.load(f"export/{SEQ}_selezione.npy")   # una voce vero/falso per ogni gaussiana della scena: oggi dalla selezione provvisoria, poi dagli script di voto
 
 # gaussiane dell'oggetto
@@ -51,8 +65,11 @@ tieni &= d < 3 * np.median(d[tieni])        # tengo le guassiane a una distanza 
 # ---------------------------------------------------------------------------------------------
 # B. il tavolo
 # B1. "su" approssimativo dalle telecamere: chi filma tiene il telefono dritto. L'asse y della telecamera punta in basso nell'immagine, quindi il suo "su" nel mondo e' -(riga 1 di R).
-su_tel = np.mean([-camera_from_npz(np.load(f))["viewmat"][1, :3].cpu().numpy()
-                  for f in glob.glob(f"export/{SEQ}_fotogrammi/*.npz")], axis=0)   # l’elenco di tutti i file dei fotogrammi esportati, per ognuno prendo -la prima riga della telecamera e poi faccio la media
+if METRICO:
+    su_tel = np.mean([-R[1] for _, _, R, _ in viste_metriche("A/")], axis=0)   # stesso conto con le telecamere di COLMAP in metri
+else:
+    su_tel = np.mean([-camera_from_npz(np.load(f))["viewmat"][1, :3].cpu().numpy()
+                      for f in glob.glob(f"export/{SEQ}_fotogrammi/*.npz")], axis=0)   # l’elenco di tutti i file dei fotogrammi esportati, per ognuno prendo -la prima riga della telecamera e poi faccio la media
 su_tel /= np.linalg.norm(su_tel)
 
 # B2. Ransac dopo calcolerà il piano, per facilitargli il lavoro calcoliamo prima dei plausibili candidati: 
@@ -123,8 +140,11 @@ centro_scatola = centro + assi @ ((lo + hi) / 2)                            # a 
 
 # ---------------------------------------------------------------------------------------------
 # D. punto di presa: si trova la direzione orizzontale dall’oggetto alla persona, si cammina dal centro dell’oggetto in quella direzione fino al bordo, quel punto sul bordo è il punto di presa.
-f = np.load(f"export/{SEQ}_fotogrammi/{FOTO:05d}.npz")
-centro_persona = f["human_xyz"].mean(axis=0)
+if METRICO:
+    centro_persona = np.load(f"export/{SEQ}_smpl_f000.npz")["articolazioni"][0]     # bacino dell'avatar, da posiziona.py
+else:
+    f = np.load(f"export/{SEQ}_fotogrammi/{FOTO:05d}.npz")
+    centro_persona = f["human_xyz"].mean(axis=0)
 verso = centro_persona - centro_scatola                                     # direzione da scatola a persona
 verso -= (verso @ normale) * normale                                        # solo la parte orizzontale
 verso /= np.linalg.norm(verso)
@@ -146,15 +166,21 @@ np.savez(f"export/{SEQ}_localizzazione.npz", centro=centro, centro_scatola=centr
 
 # ---------------------------------------------------------------------------------------------
 # controllo: assi (rosso, verde = orizzontali; blu = su) e presa (magenta) disegnati su una foto
-cam = camera_from_npz(f)
-V, K = cam["viewmat"].cpu().numpy(), cam["K"].cpu().numpy()
+if METRICO:
+    nome, K, Rv, tv = next(v for v in viste_metriche() if v[0] == VISTA)
+    V = np.eye(4); V[:3, :3], V[:3, 3] = Rv, tv
+    foto = imageio.imread(f"{IMMAGINI}/{nome}")
+else:
+    cam = camera_from_npz(f)
+    V, K = cam["viewmat"].cpu().numpy(), cam["K"].cpu().numpy()
+    foto = f["image"]
 lungo = max(dimensioni)
 estremi = np.vstack([centro_scatola, centro_scatola + (assi * dimensioni / 2).T,
                      punto_presa + verso * 0.5 * lungo, punto_presa])
 p = estremi @ V[:3, :3].T + V[:3, 3]                                        # mondo -> telecamera
 u = K[0, 0] * p[:, 0] / p[:, 2] + K[0, 2]                                   # telecamera -> pixel
 v = K[1, 1] * p[:, 1] / p[:, 2] + K[1, 2]
-plt.imshow(f["image"])
+plt.imshow(foto)
 for k, colore in enumerate(["red", "lime", "blue"]):
     plt.plot([u[0], u[k + 1]], [v[0], v[k + 1]], c=colore, lw=2)
 plt.plot([u[4], u[5]], [v[4], v[5]], c="magenta", lw=2)

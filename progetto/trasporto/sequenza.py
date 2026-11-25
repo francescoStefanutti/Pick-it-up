@@ -2,18 +2,22 @@
 sequenza.py - le pose dello scheletro per l'animazione: avvicinamento, pausa al contatto, sollevamento
 (IK, gradino 3a). Solo lo scheletro SMPL, senza caricare HUGS; le gaussiane le veste veste.py.
 
-1. posa di presa: la stessa IK di ik.py (rotazioni di braccio destro e spina, Adam, distanza in metri,
-   regolarizzazione verso la posa iniziale);
+1. posa di presa con la cinematica inversa (IK): si cercano le rotazioni di braccio destro e spina che portano
+   la mano sul punto di presa, correggendole un po' alla volta con Adam; la perdita e' la distanza mano-bersaglio
+   (in metri) piu' una penalita' per quanto la posa si allontana da quella iniziale, cosi' resta naturale;
 2. avvicinamento: da posa iniziale a posa di presa. Ogni articolazione ruota con lo slerp (interpolazione delle
    rotazioni, non dei numeri asse-angolo) e il tempo e' "addolcito" (parte e arriva piano: 3s^2 - 2s^3);
 3. pausa: la mano resta ferma sul bersaglio. `contatto` = indice della prima posa a contatto (t0 del trasporto);
 4. sollevamento: il bersaglio sale lungo la normale del tavolo; a ogni posa l'IK riparte dalla precedente e
-   regolarizza verso la posa di presa.
+   regolarizza verso la posa di presa, e tiene ferma la mano: termine LAMBDA_MANO ||R_mano - R_mano(contatto)||^2
+   (Frobenius). Senza, il polso ruotava di ~33 gradi e l'oggetto con lui, mostrandolo da angoli mai ripresi (fondo,
+   lati di sbieco), dove le gaussiane non sono vincolate da nessuna foto e l'oggetto sembra storcersi.
 Durate in secondi: il numero di pose viene da FPS. Salva anche articolazioni e rotazione della mano di ogni posa
 (serviranno al trasporto dell'oggetto).
 
 Uso (ambiente hugs, dalla cartella ml-hugs), dopo articolazioni.py e localizza.py per FOTOGRAMMA:
     python -m progetto.trasporto.sequenza
+    SEQ=stanza2 python -m progetto.trasporto.sequenza       # dopo posiziona.py e localizza.py (scena in metri, scala 1)
 """
 import os
 
@@ -25,26 +29,25 @@ from scipy.spatial.transform import Rotation, Slerp
 from hugs.cfg.constants import SMPL_PATH
 from hugs.models.modules.smpl_layer import SMPL
 
-SEQ = "stanza"
-FOTOGRAMMA = 120
+SEQ = os.environ.get("SEQ", "stanza")
+FOTOGRAMMA = int(os.environ.get("FOTOGRAMMA", 0 if SEQ == "stanza2" else 120))   # stanza2: scheletro di posiziona.py (f000)
 BRACCIO = [14, 17, 19, 21]               # clavicola, spalla, gomito, polso destri
 SCHIENA = [3, 6, 9]                      # spina: permette all'avatar di chinarsi sul tavolo
 ARTICOLAZIONI = BRACCIO + SCHIENA        # le articolazioni che l'IK puo' ruotare
-LAMBDA_BRACCIO, LAMBDA_SCHIENA = 1e-3, 1e-2   # quanto "costa" cambiare la posa (m^2 per rad^2, come in ik.py): il corpo usa prima il braccio e si china solo se non basta
+LAMBDA_BRACCIO, LAMBDA_SCHIENA = 1e-3, 1e-2   # quanto "costa" allontanarsi dalla posa di riferimento (m^2 per rad^2): ruotare di 1 rad costa come avere la mano a ~3 cm (braccio) o ~10 cm (schiena) dal bersaglio, quindi il corpo usa prima il braccio e si china solo se non basta
 PORTATA = 0.9                            # bersaglio comodo entro il 90% della lunghezza del braccio
 PASSI_PRESA, PASSI_SOLLEVAMENTO, PASSO_ADAM = 500, 100, 0.02   # correzioni di Adam per la posa di presa e per ogni posa del sollevamento, e quanto grande ognuna
 FPS = 15                                 # pose al secondo (15 per le prove, 25 nel video finale)
 DURATA_AVVICINAMENTO, PAUSA, DURATA_SOLLEVAMENTO = 2.0, 0.5, 1.5    # secondi
 SOLLEVAMENTO_CM = 20.0                   # di quanto sale la mano con l'oggetto
 MEZZA_MANO_CM = 2.0                      # l'IK porta li' l'articolazione della mano: il bersaglio sta fuori dall'oggetto
+LAMBDA_MANO = float(os.environ.get("LAMBDA_MANO", 0.1))   # sollevamento: peso della rotazione della mano (||dR||^2 ~ 2 theta^2: 5 gradi costano come la mano a ~4 cm)
 SPALLA, GOMITO, MANO = 17, 19, 23        # numeri delle articolazioni usate per nome piu' avanti
 
 scheletro = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")    # lo scheletro del fotogramma, da articolazioni.py
 loc = np.load(f"export/{SEQ}_localizzazione.npz")                  # punto di presa, tavolo e scala, da localizza.py
 su, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]          # il "su" e' la normale del tavolo; p_tavolo e' un punto del piano
-# bersaglio: punto di presa spostato verso l'esterno dell'oggetto (-avvicinamento) di mezza mano, se no
-# l'articolazione della mano finisce sulla superficie e meta' mano entra nell'oggetto
-bersaglio = loc["punto_presa"] - loc["avvicinamento"] * MEZZA_MANO_CM / float(loc["cm_per_unita"])
+bersaglio = loc["punto_presa"] - loc["avvicinamento"] * MEZZA_MANO_CM / float(loc["cm_per_unita"]) # bersaglio: punto di presa spostato verso l'esterno dell'oggetto (-avvicinamento) di mezza mano, se no l'articolazione della mano finisce sulla superficie e meta' mano entra nell'oggetto
 scala = float(scheletro["scala"])                                  # unita' della scena per metro (smpl_scale del fotogramma, quella con cui HUGS mette in posa l'avatar)
 smpl = SMPL(SMPL_PATH)                                             # stesso modello usato in articolazioni.py
 forma = torch.from_numpy(scheletro["forma"]).float()[None]         # forma e orientamento non cambiano durante l'animazione
@@ -54,34 +57,40 @@ righe = torch.tensor([j - 1 for j in ARTICOLAZIONI])               # righe delle
 lam = torch.tensor([LAMBDA_SCHIENA if j in SCHIENA else LAMBDA_BRACCIO for j in ARTICOLAZIONI])[:, None]   # il lambda di ogni articolazione
 
 
-# Come articolazioni_nella_scena di ik.py (SMPL, prime 24 articolazioni, x scala, + spostamento), ma restituisce
-# anche le trasformazioni rigide A di ogni articolazione: la rotazione della mano serve al trasporto dell'oggetto.
-# Resta tutto in PyTorch (niente .detach()), cosi' l'IK puo' calcolare il gradiente.
+# Cinematica diretta: data una posa, dove stanno le articolazioni nella scena. Si usa la stessa formula di HUGS
+# (SMPL in metri, prime 24 articolazioni, x scala, + spostamento), cosi' lo scheletro coincide con le gaussiane
+# messe in posa da HUGS. Restituisce anche le trasformazioni rigide A di ogni articolazione: la rotazione della
+# mano serve al trasporto dell'oggetto. Resta tutto in PyTorch (niente .detach()), cosi' l'IK puo' calcolare il gradiente.
 def scheletro_nella_scena(posa, spostamento):
     """Articolazioni (24 x 3) e trasformazioni rigide (24 x 4 x 4) nella posa, come HUGS: scala * SMPL + spostamento."""
-    uscita = smpl(betas=forma, body_pose=posa.reshape(1, 69), global_orient=orientamento)
-    return uscita.joints[0, :24] * scala + torch.from_numpy(spostamento).float(), uscita.A[0]
+    uscita = smpl(betas=forma, body_pose=posa.reshape(1, 69), global_orient=orientamento) # il modello SMPL calcola il corpo nella posa data, in metri, con il bacino nell'origine
+    return uscita.joints[0, :24] * scala + torch.from_numpy(spostamento).float(), uscita.A[0] # restituisce: le 24 articolazioni, una matrice 4 × 4: la trasformazione rigida (rotazione + traslazione) che porta quella parte del corpo dalla posa a riposo alla posa attuale.
 
 
-# L'IK di ik.py chiusa in una funzione, perche' qui serve molte volte (posa di presa e ogni posa del sollevamento).
-# Due differenze: Adam parte da `partenza` (non sempre dalla posa iniziale) e la perdita tiene la posa vicina a
-# `riferimento` (non sempre alla posa iniziale).
-def ik(bersaglio, partenza, riferimento, spostamento, passi):
+# Cinematica inversa (IK): si cercano le rotazioni delle ARTICOLAZIONI che portano la mano sul bersaglio. Non c'e'
+# una formula diretta, quindi si procede per correzioni: a ogni passo si calcola la mano con scheletro_nella_scena,
+# la perdita (distanza^2 mano-bersaglio + lambda x distanza^2 dalla posa di riferimento) e il suo gradiente, e Adam
+# corregge un po' le rotazioni. E' una funzione perche' serve molte volte (posa di presa e ogni posa del sollevamento):
+# `partenza` e' la posa da cui Adam comincia, `riferimento` quella da cui la posa non deve allontanarsi troppo.
+def ik(bersaglio, partenza, riferimento, spostamento, passi, rotazione_mano=None):
     """Rotazioni di ARTICOLAZIONI che portano la mano sul bersaglio: Adam parte da `partenza` e la perdita
-    tiene la posa vicina a `riferimento`. Restituisce la posa completa (23 x 3)."""
+    tiene la posa vicina a `riferimento`; se c'e' rotazione_mano (3 x 3), anche l'orientamento della mano resta
+    vicino a quello. Restituisce la posa completa (23 x 3)."""
     theta = partenza[righe].clone().requires_grad_(True)            # le incognite: PyTorch ne segue i calcoli
     ottimizzatore = torch.optim.Adam([theta], lr=PASSO_ADAM)
     for _ in range(passi):
-        mano = scheletro_nella_scena(partenza.index_put((righe,), theta), spostamento)[0][MANO]   # posa di partenza con le righe di ARTICOLAZIONI sostituite, poi la mano
-        errore = (mano - torch.from_numpy(bersaglio).float()) / scala                     # mano - bersaglio, in metri
+        J, A = scheletro_nella_scena(partenza.index_put((righe,), theta), spostamento)   # posa di partenza con le righe di ARTICOLAZIONI sostituite
+        errore = (J[MANO] - torch.from_numpy(bersaglio).float()) / scala                  # mano - bersaglio, in metri
         perdita = (errore ** 2).sum() + (lam * (theta - riferimento[righe]) ** 2).sum()   # distanza^2 della mano + quanto ci si allontana dal riferimento
+        if rotazione_mano is not None:                                                   # la mano non deve girare
+            perdita = perdita + LAMBDA_MANO * ((A[MANO, :3, :3] - rotazione_mano) ** 2).sum()
         ottimizzatore.zero_grad()                                   # cancella i gradienti del passo prima
         perdita.backward()                                          # calcola i gradienti
         ottimizzatore.step()                                        # corregge theta
     return partenza.index_put((righe,), theta).detach()
 
 
-# 1. posa di presa (come ik.py), con lo spostamento dell'avatar se il bersaglio e' troppo lontano in orizzontale
+# 1. posa di presa: prima, se il bersaglio e' troppo lontano in orizzontale, si avvicina tutto l'avatar; poi l'IK
 spostamento0 = scheletro["spostamento"]                            # dove sta il corpo nel fotogramma
 J0 = scheletro_nella_scena(posa0, spostamento0)[0].detach().numpy()   # scheletro nella posa iniziale
 braccio = sum(np.linalg.norm(J0[a] - J0[b]) for a, b in [(17, 19), (19, 21), (21, 23)])  # lunghezza del braccio: spalla->gomito, gomito->polso, polso->mano
@@ -90,7 +99,7 @@ orizzontale = d - (d @ su) * su                                    # la sua part
 dist_orizz = np.linalg.norm(orizzontale)
 spostamento_avatar = max(dist_orizz - PORTATA * braccio, 0) * orizzontale / dist_orizz   # quanto avanzare per avere il bersaglio al limite della portata comoda
 spostamento_presa = spostamento0 + spostamento_avatar              # dove sta il corpo nella posa di presa
-posa_presa1 = ik(bersaglio, posa0, posa0, spostamento_presa, PASSI_PRESA)   # primo passaggio: come ik.py, vicino alla posa iniziale
+posa_presa1 = ik(bersaglio, posa0, posa0, spostamento_presa, PASSI_PRESA)   # primo passaggio: parte dalla posa iniziale e resta vicino a lei (posa naturale, mano a qualche cm)
 # secondo passaggio, regolarizzato verso se stesso: la mano arriva davvero sul bersaglio, cosi' il sollevamento
 # (regolarizzato verso la posa di presa) non parte con uno scatto
 posa_presa = ik(bersaglio, posa_presa1, posa_presa1, spostamento_presa, PASSI_PRESA)
@@ -122,9 +131,10 @@ for _ in range(n_pausa):                                           # 3. pausa: l
     pose.append(posa_presa), spostamenti.append(spostamento_presa), bersagli.append(bersaglio), fasi.append("pausa")
 salita = SOLLEVAMENTO_CM / float(loc["cm_per_unita"]) * su         # spostamento totale del bersaglio, in unita', verso l'alto
 posa = posa_presa
+rotazione_presa = scheletro_nella_scena(posa_presa, spostamento_presa)[1][MANO, :3, :3].detach()   # orientamento della mano al contatto
 for k in range(1, n_soll + 1):                                     # 4. sollevamento
     b = bersaglio + k / n_soll * salita                            # il bersaglio sale un po' a ogni posa
-    posa = ik(b, posa, posa_presa, spostamento_presa, PASSI_SOLLEVAMENTO)   # l'IK parte dalla posa precedente e resta vicina alla posa di presa
+    posa = ik(b, posa, posa_presa, spostamento_presa, PASSI_SOLLEVAMENTO, rotazione_presa)   # parte dalla posa precedente, resta vicina alla posa di presa, mano che non gira
     pose.append(posa), spostamenti.append(spostamento_presa), bersagli.append(b), fasi.append("sollevamento")
 
 # articolazioni e rotazione della mano di ogni posa, e controlli
@@ -145,6 +155,8 @@ print(f"sollevamento: mano dal bersaglio in media {distanze[fasi == 'sollevament
 print(f"spostamento della mano tra pose consecutive (cm): avvicinamento max {passi[:contatto].max():.1f}, "
       f"pausa max {passi[contatto:fine_pausa].max():.1f}, passaggio pausa->sollevamento {passi[fine_pausa]:.1f}, "
       f"sollevamento max {passi[fine_pausa + 1:].max():.1f}")
+giri = [np.degrees(np.arccos(np.clip((np.trace(r @ rotazioni_mano[contatto].T) - 1) / 2, -1, 1))) for r in rotazioni_mano[contatto:]]
+print(f"rotazione della mano dal contatto: al massimo {max(giri):.1f} gradi, alla fine {giri[-1]:.1f} (LAMBDA_MANO {LAMBDA_MANO})")
 # tutto quello che serve a veste.py (pose, spostamenti, forma, orientamento, scala) e al trasporto (contatto, articolazioni, rotazioni della mano)
 np.savez(f"export/{SEQ}_sequenza_f{FOTOGRAMMA:03d}.npz", pose=torch.stack(pose).reshape(-1, 69).numpy(),
          spostamenti=np.array(spostamenti), bersagli=np.array(bersagli), fasi=fasi, contatto=contatto, fps=FPS,
@@ -170,5 +182,5 @@ plt.ylabel("cm sopra il tavolo")
 plt.legend()
 plt.title("sequenza (viola = inizio, giallo = fine)")
 os.makedirs("output/progetto/trasporto", exist_ok=True)
-plt.savefig(f"output/progetto/trasporto/sequenza_f{FOTOGRAMMA:03d}.png", bbox_inches="tight", dpi=80)
-print(f"salvati export/{SEQ}_sequenza_f{FOTOGRAMMA:03d}.npz e output/progetto/trasporto/sequenza_f{FOTOGRAMMA:03d}.png")
+plt.savefig(f"output/progetto/trasporto/sequenza_{SEQ}_f{FOTOGRAMMA:03d}.png", bbox_inches="tight", dpi=80)
+print(f"salvati export/{SEQ}_sequenza_f{FOTOGRAMMA:03d}.npz e output/progetto/trasporto/sequenza_{SEQ}_f{FOTOGRAMMA:03d}.png")
