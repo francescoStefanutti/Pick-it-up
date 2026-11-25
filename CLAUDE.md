@@ -118,6 +118,10 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 9. `hugs/trainer/gs_trainer.py`, `validate` (25 novembre): in modalità `human` le metriche di HUGS confrontano l'avatar
    su sfondo nero con la foto intera (PSNR ~6, senza significato); aggiunto `HUGS_MASCHERA_PSNR`, solo sui pixel
    della maschera della persona.
+10. `hugs/models/hugs_trimlp.py`, `densify_and_prune` (25 novembre): sopra `max_n_gaussians` HUGS non densifica, quindi
+   `densification_postfix` non azzera `xyz_gradient_accum`, `denom` e `max_radii2D`; i raggi crescevano per sempre e la
+   potatura "raggio > 20 px" toglieva quasi tutto (527.600 → 19.000 gaussiane al passo 12.000). Ora sopra il limite
+   si azzerano come sotto.
 
 Valutazione di `lab` con i modelli pre-addestrati: PSNR 26,0 / SSIM 0,92 / LPIPS 0,07 (immagine intera),
 PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funzionante.
