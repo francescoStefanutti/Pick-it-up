@@ -566,3 +566,91 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - HUGS: `validate` calcola anche il PSNR dentro la maschera (correzione 9 in `CLAUDE.md`).
 - Problemi e soluzioni: `cv2.fillPoly` con tutti i triangoli insieme lascia buchi (pari-dispari): un triangolo alla volta.
 - Prossimo passo: rilanciare HUGS con la nuova conversione.
+
+## 2026-11-25 · Persona: HUGS fermato, controlli sull'avatar, prova con 4D-Humans
+- Cosa: HUGS rilanciato con la scala unica e fermato al passo 12.500 (stato in `persona/hugs_persona_12500.tar` nel
+  bucket: checkpoint con ottimizzatore, `pose_012500.pth`, config, val, log). `progetto/persona/controlla_addestramento.py`:
+  PSNR dentro la maschera sui fotogrammi di addestramento con pose di HUGS, di NeuMan e ottimizzate sul fotogramma
+  (avatar fermo). Persona al passo 10.000: 16,1 / 14,95 / 16,9 dB (colore adattato 17,4); modello 2 di stanza:
+  — / 14,9 / 17,1 (17,5). Stessi valori: il limite non e' questa sequenza. Avatar ~8% piu' scuro (0,5 dB).
+- Difetto di HUGS trovato: oltre `max_n_gaussians` non densifica piu' e quindi non azzera `max_radii2D`; la potatura
+  "piu' grandi di 20 px" usa allora i raggi accumulati e toglie quasi tutto (527.600 → 19.000 gaussiane al passo
+  12.000, persona vicina alla telecamera). Da correggere prima del prossimo addestramento.
+- 4D-Humans (HMR 2.0) sulla VM: ambiente `4dh` (`progetto/vm/persona/installa_4dhumans.sh`: chumpy con
+  `--no-build-isolation`, `numpy<2`, apt `libegl1`, `omegaconf`; pesi 2,7 GB in `~/.cache/4DHumans`).
+  `progetto/persona/hmr2_pose.py` (riquadro dalle maschere, spostamento ai minimi quadrati sulle articolazioni con la
+  focale di COLMAP: la conversione di 4D-Humans presuppone una focale enorme) e `hmr2_a_hugs.py` (mondo di COLMAP,
+  scala unica 2,273). `controlla_sagome.py` confronta due serie di pose (VECCHIO, CARTELLA_4D, NOME).
+- Risultato: IoU sagoma HMR 2.0 mediana 0,751 contro 0,785 di ROMP + passo 10 di NeuMan; HMR 2.0 meglio solo in
+  82 fotogrammi su 251; di fianco il corpo e' ruotato/sporge dietro la schiena anche nella sua telecamera.
+- Prossimo passo: decidere (raffinare le pose sulle sagome, oppure tenere ROMP + NeuMan e correggere la potatura).
+
+## 2026-11-25 · Persona: avatar degli autori, curva dei checkpoint, correzione 10; stanza2: avatar nella scena e borraccia
+- Confronto (PSNR nella maschera, fotogrammi di addestramento, posa ottimizzata sul fotogramma): bike 21,0 e citron
+  21,2 (modelli degli autori) contro persona 16,9; anche i loro avatar ~7% piu' scuri. Persone 3-4 volte piu' piccole
+  nell'immagine (250-400 px contro ~1150), quindi confronto non equo. Curva della persona (ottimizzata): 2.500 16,36;
+  5.000 16,43; 7.500 16,47; 10.000 16,92. Deciso: si usa il passo 10.000 (`output/pretrained_models/persona_10000/`,
+  checkpoint, `pose_010000.pth`, config).
+- Correzione 10 di HUGS (`hugs/models/hugs_trimlp.py`, `densify_and_prune`): sopra `max_n_gaussians` azzera
+  `xyz_gradient_accum`, `denom`, `max_radii2D` come fa `densification_postfix` sotto il limite. Prova di memoria
+  (`progetto/persona/prova_memoria.py`, avatar portato subito a 524.288 gaussiane): triplane 512 su T4 8,5 GB
+  allocati, 9,5 riservati. Riaddestramento con triplane 512 in attesa di via.
+- stanza2: `progetto/trasporto/posiziona.py` (avatar in piedi dietro il tavolo, posa del fotogramma 10 di C, scala 1
+  perche' la scena e' in metri, bacino a 30 cm dal bordo, piedi a -0,74 m; stessi campi di articolazioni.py in
+  `export/stanza2_smpl_f000.npz`); dal lato delle telecamere l'avatar copriva il tavolo, dietro c'e' 1,25 m fino alla
+  lavagna. `progetto/comune/colmap_metrico.py` (telecamere in metri, senza scipy). Oggetto: borraccia.
+  `progetto/localizzazione/selezione_metro.py` (selezione provvisoria: cilindro dalle misure col metro + 3 cm, su
+  `A_denso`); `localizza.py` con `SEQ=stanza2`: centro a 1,3 cm dal metro, 5,7 x 5,7 x 27,5 cm (misurata 7 x 26,4),
+  tavolo a 1,9 gradi e -1 cm. Non e' una verifica indipendente: la selezione parte dal metro.
+- Problemi e soluzioni: lo script di bike/citron aspettava la sessione tmux `controlli`, ma tmux confronta per
+  prefisso e trovava `controlli2` (se stesso): fermo un'ora; usare `-t =nome`. Nell'ambiente cv mancano cv2 e scipy.
+- Rimozione e riempimento su stanza2 (`SEQ=stanza2` in `rimuovi.py` e `riempi.py`, telecamere con
+  `colmap_metrico.camera_gsplat`; tavolo vuoto = splat di B, stesso mondo, niente `allinea_tavolo.py`): tolte 62.867
+  gaussiane, oggetto da trasportare 52.164; riempimento con 91 gaussiane di B al posto di 1.124 della macchia, B
+  spostato di -5,6 mm, guadagno di colore 0,97. Resta un'ombra leggera grigia nella zona (vista A/00000).
+  `riempi.py` su A_denso: 4,5 min e 7,5 GB di RAM sul PC (11 GB in tutto).
+- Riaddestramento triplane 512 + correzione 10 lanciato sulla VM (`progetto/vm/persona/catena_512.sh`, tmux `p512`).
+- `sequenza.py` con `SEQ=stanza2` (SEQ e FOTOGRAMMA da variabili d'ambiente; `ik.py` non serve alla catena): 60
+  pose, mano sul bersaglio (0,0 cm al contatto, max 0,3 cm nel sollevamento), avatar non spostato (si china). Difetto:
+  nell'avvicinamento la mano striscia sul piano (1-5 cm sopra il tavolo per ~25 cm).
+- `veste.py` con `SEQ=stanza2`: solo il modello della persona (`HUGS_TRIMLP` costruito come in GaussianTrainer, pesi
+  di `persona_10000`), niente dataset ne' telecamera nei file; 60 pose in ~1 min sulla 4060 (1,3 GB).
+  `video.py` con `SEQ=stanza2`: scena riempita, telecamera `A/00000.png` da COLMAP in metri →
+  `output/progetto/trasporto/animazione_stanza2_f000_vistaA_00000.mp4`. **Prima animazione completa di stanza2.**
+  Difetti visibili: avatar sfocato e piu' scuro; la borraccia si inclina molto nel sollevamento (segue la rotazione
+  del polso, come il rotolo in stanza); ombra residua sotto la borraccia; mano che striscia sul tavolo.
+- `video.py`: fino al sollevamento (posa 38) scena originale con l'oggetto al suo posto, poi scena riempita + oggetto
+  trasportato (le gaussiane "spesse" di B coprivano la base della borraccia). Al cambio la borraccia perde l'etichetta
+  e sbiadisce: `video.py` azzera i coefficienti SH 1-3 dell'oggetto, ma in A_denso pesano piu' del colore base
+  (|sh1-3| medio 0,34 contro 0,15). Sotto resta una macchia scura dove stava la base.
+- Corretto: `progetto/comune/armoniche.py`, rotazione dei coefficienti SH fino al grado 3 con una matrice 16x16 ai
+  minimi quadrati (Y(D) M = Y(D R) su 256 direzioni; basi uguali a gsplat entro 7e-7, errore della rotazione 6e-15);
+  `video.py` ruota le SH dell'oggetto invece di azzerarle. `riempi.py`: da B solo fino a 10 cm sopra il piano
+  (`ALTEZZA_B_CM`; in stanza2 20 gaussiane di nuvole tra 21 e 30 cm dentro il volume della borraccia) e gaussiane
+  appiattite nello strato del piano (Sigma' = P Sigma P + s^2 n n^T, centro entro +/- spessore): 72 gaussiane di B.
+  Risultato: borraccia trasportata con etichetta e colore, nessun salto al cambio di scena, macchia sparita.
+- Errore e rimedio: un import di prova di `riempi.py` senza SEQ ha riscritto `export/stanza_scena_riempita.npz`;
+  ripristinato rilanciando la versione senza appiattimento (stesse 1.776.280 gaussiane).
+- Borraccia che "si storceva" nel sollevamento: trasporto verificato esatto (telecamera solidale: differenza 6e-5;
+  senza ruotare quaternioni 0,51, senza SH 0,62). Causa: il polso ruotava di 33 gradi (anche in stanza, ma il rotolo
+  basso e la scena sfocata lo nascondevano) e la borraccia si vedeva da angoli mai ripresi. `sequenza.py`: nel
+  sollevamento l'IK tiene ferma la mano (LAMBDA_MANO 0,1 ||R_mano - R_contatto||^2): rotazione massima 0,2 gradi,
+  mano entro 0,5 cm dal bersaglio; borraccia dritta e integra nel video.
+- B con il metodo denso in coda al 512 sulla VM: `progetto/vm/stanza2/catena_B_denso.sh` (tmux `b_denso`; aspetta
+  `stato_512.txt`, poi `denso.py` e `addestra_scena.py` con `CARTELLA=B VARIANTE=_denso`, tetto 4 M gaussiane,
+  `expandable_segments`); stima ~2,5 h, ~1,4 $. Uscita `stanza2/risultati_B_denso.tar` nel bucket.
+  Deciso: con B denso il riempimento torna come in origine, senza l'appiattimento e senza il taglio a 10 cm
+  (correzioni ad hoc per il B vecchio), da togliere da `riempi.py`.
+- Prossimo passo: decidere tra borraccia che resta dritta (solo traslazione, o polso fermo nell'IK), via di passaggio,
+  ombra (margine di rimuovi.py); poi l'avatar 512 se migliore.
+
+## 2026-11-25 · stanza2: avatar degli autori (citron) al posto del nostro
+- Cosa: `posiziona.py` prende la forma del corpo dal modello scelto (`MODELLO`: dal file delle pose per i nostri
+  addestramenti, dal dataset `4d_humans/` per quelli degli autori), la posa resta il fotogramma 10 di C. Catena
+  posiziona → sequenza → veste (`MODELLO=output/pretrained_models/citron`) → video, senza addestrare niente.
+  Video: `output/progetto/trasporto/animazione_stanza2_citron_vistaA_00000.mp4`; poi rigenerati i file del nostro.
+- Risultato: nelle stesse condizioni (stessa scena, telecamera, posa) l'avatar di citron e' nitido (viso, occhiali,
+  stampa della maglietta leggibili), il nostro ha viso impastato e stampa sfocata. Il limite non e' HUGS ne' la
+  distanza della telecamera: e' il nostro addestramento su C (pose, primi piani, dati).
+- Prossimo passo: capire cosa distingue C da citron (qualita' delle pose: IoU delle sagome SMPL sui due dataset;
+  dimensione della persona; numero di fotogrammi), prima di altri riaddestramenti.
