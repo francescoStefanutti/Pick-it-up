@@ -689,3 +689,13 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - File toccati: `progetto/STATO.md`, `CLAUDE.md`, NOTE.md.
 - Prossimo passo: passarle i dati (immagini di A, telecamere in metri, A_denso) e decidere come darle le profondità
   (gsplat non gira sul Mac).
+
+## 2026-11-26 · Pacchetto di dati per la selezione su stanza2
+- Cosa: `progetto/dati/pacchetto_stanza2.py` → `export/pacchetto_stanza2.zip` (2,07 GB): scena A_denso con solo
+  colore base, 406 immagini di A, telecamere in metri (testo di COLMAP), profondità e alpha della scena per ogni vista
+  (gsplat, 7 minuti sulla 4060), misure col metro, selezione provvisoria; `LEGGIMI_stanza2.md` con le convenzioni.
+- Perché: Ludovica fa la selezione 3D sul Mac, dove gsplat non gira.
+- Controllo: la selezione provvisoria proiettata su A/00000 cade sulla borraccia; con la profondità restano visibili
+  45.318 gaussiane su 62.661 (il lato davanti).
+- File toccati: `progetto/dati/pacchetto_stanza2.py`, `progetto/dati/LEGGIMI_stanza2.md`, `progetto/STATO.md`, NOTE.md.
+- Prossimo passo: passarle lo zip (Drive); il voto pesato va provato qui o sulla VM.

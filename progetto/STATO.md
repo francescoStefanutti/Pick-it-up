@@ -105,20 +105,19 @@ Valutazione da fare: **IoU della selezione** (riferimento: da decidere insieme; 
 errore di posizione in cm (già: `localizza.py` stampa la distanza dalla misura col metro), PSNR/SSIM/LPIPS del tavolo
 dopo la rimozione.
 
-Dati da usare (non sono su GitHub: si passano a parte, Drive o il bucket, chiedere a Francesco):
-- immagini di A già raddrizzate per COLMAP: `data/stanza2/colmap/raddrizzate/images/A/` (406 PNG, 1080 × 1928, telecamera 1;
-  in `B/` le 278 del tavolo vuoto, telecamera 2);
-- telecamere in metri, **formato testo di COLMAP** (PINHOLE, come `counter/sparse_txt` del prototipo, quindi
-  `colmap_io.py` dovrebbe leggerle così come sono): `data/stanza2/colmap/metrico/` (`cameras.txt`, `images.txt`,
-  `points3D.txt`, 202 MB);
-- scena: `export/stanza2_scena_gsplat_A_denso.npz` (1,6 GB; campi `scene_xyz`, `scene_scales`, `scene_rotq` wxyz,
-  `scene_opacity`, `scene_shs` (N, 16, 3), valori già attivati);
-- per controllare: `export/stanza2_riferimento.npz` (misure col metro) e la selezione provvisoria
-  `export/stanza2_selezione.npy`.
+Dati: **`pacchetto_stanza2.zip`** (2,07 GB, non su GitHub: lo passa Francesco a parte), fatto da
+`progetto/dati/pacchetto_stanza2.py`. Contenuto e convenzioni nel suo `LEGGIMI.md` (copia di
+`progetto/dati/LEGGIMI_stanza2.md`):
+- `scena.npz`: le gaussiane di A_denso, stesso ordine, solo colore base;
+- `immagini/A/`: 406 immagini raddrizzate, 1080 × 1928 (per i clic e SAM 2);
+- `colmap/`: telecamere **in metri, formato testo di COLMAP** (PINHOLE, come `counter/sparse_txt` del prototipo,
+  quindi `colmap_io.py` dovrebbe leggerle così come sono; telecamera 1 = A);
+- `profondita/A/`: profondità attesa e opacità della scena per ogni vista, già calcolate con gsplat (sul Mac gsplat
+  non gira): servono al voto con visibilità;
+- `riferimento.npz` (misure col metro) e `selezione_provvisoria.npy` (per confronto).
 
-**Punto da decidere:** sul Mac gsplat non gira, quindi le profondità per il voto con visibilità (e il voto pesato)
-vanno calcolate qui o sulla VM. Proposta: un pacchetto per stanza2 come quello fatto per `lab`
-(`progetto/dati/prepara_pacchetto.py`), con profondità e alpha della scena per le viste di A scelte per le maschere.
+Il voto pesato come FlashSplat ha bisogno del rasterizzatore (pesi di ogni gaussiana nei pixel): sul Mac non si
+può; il codice si scrive lì e si prova qui o sulla VM.
 
 ## Cosa resta (in ordine)
 
