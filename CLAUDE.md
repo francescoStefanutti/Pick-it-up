@@ -1,5 +1,8 @@
 # Contesto per Claude Code
 
+> Se lavori con Ludovica (Mac), leggi prima `progetto/STATO.md`: stato aggiornato, la sua parte e i dati che servono.
+> Il resto di questo file descrive il computer di Francesco (WSL, CUDA 11.7).
+
 ## Il progetto
 
 Progetto di fine corso di Computer Vision (master), in due persone, circa 7 settimane.

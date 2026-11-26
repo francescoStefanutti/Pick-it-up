@@ -680,3 +680,12 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
   checkpoint intermedi di A, A_denso, B e il 20.000 troncato, ripreso dal 15.000 (`~/riprendi_B_denso.sh` sulla VM =
   catena senza attesa e senza COLMAP denso). Log in `output/progetto/scena/log_B_denso/`.
 - Prossimo passo: rilanciare `SEQ=stanza2 riempi.py` (non ancora fatto) e controllare la base della borraccia.
+
+## 2026-11-26 · Documento di stato per Ludovica
+- Cosa: `progetto/STATO.md`, per Ludovica e il suo Claude: regole del gruppo, come prendere il codice (branch
+  `rimozione`), catena di stanza2 passo per passo, risultati, contratto della selezione (`export/stanza2_selezione.npy`
+  sulle gaussiane di A_denso), dati da passarle a parte, cose che restano. Rimando in cima a `CLAUDE.md`.
+- Perché: Ludovica riprende a lavorare sulla selezione 3D di stanza2.
+- File toccati: `progetto/STATO.md`, `CLAUDE.md`, NOTE.md.
+- Prossimo passo: passarle i dati (immagini di A, telecamere in metri, A_denso) e decidere come darle le profondità
+  (gsplat non gira sul Mac).
