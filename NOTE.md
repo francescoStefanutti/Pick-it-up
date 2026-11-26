@@ -654,3 +654,29 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
   distanza della telecamera: e' il nostro addestramento su C (pose, primi piani, dati).
 - Prossimo passo: capire cosa distingue C da citron (qualita' delle pose: IoU delle sagome SMPL sui due dataset;
   dimensione della persona; numero di fotogrammi), prima di altri riaddestramenti.
+
+## 2026-11-25 · Persona: riaddestramento con triplane 512 e correzione 10
+- Cosa: `catena_512.sh` sulla VM, stesse impostazioni del primo addestramento + `human.triplane_res=512` + correzione
+  10; 15.000 passi in 1 h 55 min. Pacchetto nel bucket: `persona/hugs_persona_512.tar`.
+- Risultato: correzione 10 riuscita (553.019 gaussiane alla fine, prima 19.000 al passo 12.000). PSNR nella maschera
+  (fotogrammi di addestramento, posa ottimizzata): 10.000 16,90 / 512 16,91; con colore adattato 17,43 / 17,41.
+  A occhio il 512 ha contorni e stampa un po' piu' definiti, viso ancora impastato. Confronto:
+  `output/progetto/persona/confronto_512/confronto_10000_512.jpg`.
+- Problemi e soluzioni: `confronta_avatar.py` usa imageio, che nell'ambiente hugs della VM non c'e': immagine
+  composta sul PC (ambiente cv).
+- Prossimo passo: insieme al confronto con citron, il limite e' nei dati/pose di C, non nella risoluzione.
+- Deciso: per ora l'avatar di stanza2 e' citron (degli autori), finche' non ne abbiamo uno nostro migliore;
+  predefinito in `posiziona.py` e `veste.py` (`MODELLO`). I file in `export/stanza2_*` sono ancora quelli del nostro
+  avatar 10.000: si rigenerano al prossimo giro della catena.
+
+## 2026-11-25 · B denso e riempimento senza correzioni
+- Cosa: B (tavolo vuoto) riaddestrato sulla VM con il metodo di A_denso (`catena_B_denso.sh`): 3.997.199 gaussiane,
+  PSNR 22,9 / SSIM 0,915 (29,8 / 0,930 con il colore adattato). `riempi.py` riportato al riempimento senza correzioni:
+  via l'appiattimento nello strato del piano e il taglio `ALTEZZA_B_CM`, da B si prende tutto il volume della zona;
+  `TAVOLO_VUOTO` di stanza2 = `export/stanza2_scena_gsplat_B_denso.npz`.
+- Perché: le due correzioni servivano solo per i difetti del B vecchio (piano spesso, nuvole a 21-30 cm).
+- File toccati: `progetto/riempimento/riempi.py`, NOTE.md.
+- Problemi e soluzioni: al passo 20.000 disco della VM pieno (194 GB, checkpoint da ~3-5 GB l'uno): cancellati i
+  checkpoint intermedi di A, A_denso, B e il 20.000 troncato, ripreso dal 15.000 (`~/riprendi_B_denso.sh` sulla VM =
+  catena senza attesa e senza COLMAP denso). Log in `output/progetto/scena/log_B_denso/`.
+- Prossimo passo: rilanciare `SEQ=stanza2 riempi.py` (non ancora fatto) e controllare la base della borraccia.

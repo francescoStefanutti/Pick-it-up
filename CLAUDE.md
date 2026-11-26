@@ -225,6 +225,10 @@ residui della persona nella scena (piedi fantasma).
 Prima del cambio: la catena su `stanza` con il modello 2 e la scena gsplat v2 (selezione, localizzazione, rimozione,
 riempimento fino al gradino 3, animazione). La VM `neuman-t4` è stata cancellata il 20 novembre.
 
+**Avatar di stanza2 (25 novembre): per ora citron degli autori** (`output/pretrained_models/citron`), finche' non ne
+abbiamo uno nostro migliore: i nostri su C (passo 10.000, triplane 512) hanno viso impastato, citron nella stessa scena
+e' nitido. Catena di stanza2: posiziona → localizza → rimuovi → riempi → sequenza → veste → video (`SEQ=stanza2`).
+
 In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
 (La localizzazione, `progetto/localizzazione/COMPITO.md`, è fatta sul branch `localizzazione`, non ancora unita.)
 

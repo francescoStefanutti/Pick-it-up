@@ -36,7 +36,7 @@ from progetto.esportazione.export_utils import _frame_data, _human, _put_camera,
 SEQ = os.environ.get("SEQ", "stanza")
 METRICO = SEQ == "stanza2"                              # avatar da un altro video, scena in metri
 FOTOGRAMMA = int(os.environ.get("FOTOGRAMMA", 0 if METRICO else 120))
-MODELLO = os.environ.get("MODELLO", "output/pretrained_models/persona_10000" if METRICO
+MODELLO = os.environ.get("MODELLO", "output/pretrained_models/citron" if METRICO     # stanza2: per ora citron (il nostro su C e' sfocato)
                          else "output/pretrained_models/stanza_transl")     # cartella del modello di HUGS addestrato sulla sequenza
 
 cfg = OmegaConf.merge(cfg_predefinita, OmegaConf.load(f"{MODELLO}/config_train.yaml"))      # HUGS ricostruisce il modello esattamente come era quando e' stato addestrato

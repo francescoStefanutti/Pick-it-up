@@ -11,16 +11,12 @@ cima. Passi:
      b. colore: rapporto, canale per canale, tra le mediane dei colori base nei due splat -> si correggono i colori
         delle gaussiane aggiunte (i due video hanno luce ed esposizione un po' diverse);
   2. dalla scena si tolgono le gaussiane del piano del tavolo nella zona, segnate da rimuovi.py (la macchia mai vista);
-  3. dallo splat del tavolo vuoto si prendono le gaussiane dello stesso volume e si aggiungono, APPIATTITE nello strato
-     del piano (+/- spessore di rimuovi.py): B ha un piano "spesso" (gaussiane fino a 5-7 cm sopra il tavolo) che
-     coprirebbe la base dell'oggetto trasportato. Centro: l'altezza sul piano si limita a +/- spessore; forma:
-     Sigma' = P Sigma P + s^2 n n^T (P = proiezione sul piano, n = normale, s = deviazione verticale limitata a
-     spessore / 2), poi di nuovo scale e quaternione con gli autovettori. Colore e opacita' restano. Sopra
-     ALTEZZA_B_CM non si prende niente (nuvole di B, non tavolo);
+  3. dallo splat del tavolo vuoto si prendono le gaussiane dello stesso volume (dal fondo dello strato del tavolo
+     alla cima della zona) e si aggiungono;
   4. immagine di controllo da due viste: scena con l'oggetto, senza oggetto, riempita.
 Uscita: export/<SEQ>_scena_riempita.npz, con gli stessi campi della scena.
 
-stanza2 (SEQ=stanza2): tavolo vuoto = splat di B (stesso COLMAP di A, gia' in metri: niente allinea_tavolo.py),
+stanza2 (SEQ=stanza2): tavolo vuoto = splat di B denso (stesso COLMAP di A, gia' in metri: niente allinea_tavolo.py),
 scena con l'oggetto = A_denso, telecamere di controllo da COLMAP in metri.
 
 Uso (ambiente cv, dalla cartella ml-hugs), dopo rimuovi.py e lo splat del tavolo vuoto:
@@ -34,17 +30,16 @@ import numpy as np
 import torch
 
 from progetto.comune.colmap_metrico import camera_gsplat, viste_metriche
-from progetto.comune.render_gsplat import camera_from_npz, covariances, gaussians_from_npz, render
+from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, render
 
 SEQ = os.environ.get("SEQ", "stanza")
 METRICO = SEQ == "stanza2"   # scena in metri, riferimento di metro.py
 ANELLO_DA_CM, ANELLO_A_CM = 3.0, 15.0   # anello di confronto: quanto fuori dall'impronta comincia e finisce
-ALTEZZA_B_CM = 10.0                     # da B si prendono solo gaussiane fino a qui sopra il piano: piu' in alto non e' tavolo
                                         # (in stanza2 il piano spesso arriva a 8 cm, poi nuvole di B tra 21 e 30 cm)
 STRATO_CM = 2.0                         # nell'anello si considerano solo le gaussiane entro 2 cm dal piano del tavolo verticalmente
 VISTE = ["A/00000.png", "A/01439.png"] if METRICO else [30, 120]
 SCENA_CON_OGGETTO = f"export/{SEQ}_scena_gsplat_A_denso.npz" if METRICO else f"export/{SEQ}_scena.npz"
-TAVOLO_VUOTO = f"export/{SEQ}_scena_gsplat_B.npz" if METRICO else f"export/{SEQ}_scena_gsplat_tavolo_vuoto.npz"
+TAVOLO_VUOTO = f"export/{SEQ}_scena_gsplat_B_denso.npz" if METRICO else f"export/{SEQ}_scena_gsplat_tavolo_vuoto.npz"
 C0 = 0.28209479177387814                # armonica sferica di grado 0: colore base = 0,5 + C0 * sh0
 BIANCO = torch.ones(3, device="cuda")
 
@@ -89,35 +84,9 @@ resta = {k: v[~via] if v.ndim > 0 and len(v) == len(via) else v for k, v in scen
 # 3. le gaussiane del tavolo vuoto nello stesso volume, spostate e con il colore corretto
 xyz_v = vuoto["scene_xyz"] + dh * n                 # sposto tutte le gaussiane tavolo vuoto ad altezza giuste
 fuori, h = posizione(xyz_v)                         # calcolo per ogni guassiana quanto sta fuori dall'impornta e quanto su
-dentro = (fuori == 0) & (h >= fondo) & (h <= min(cima, ALTEZZA_B_CM / cm))  # prendo solo quelle che stanno dentro l'improtna e tra cima e fondo, è quindi volume di tutta la scatola dell'oggetto
+dentro = (fuori == 0) & (h >= fondo) & (h <= cima)  # prendo solo quelle che stanno dentro l'improtna e tra cima e fondo, è quindi volume di tutta la scatola dell'oggetto
 nuove = {k: v[dentro].copy() if v.ndim > 0 and len(v) == len(dentro) else v for k, v in vuoto.items()} # dizionario per guassiane che stanno dentro
 nuove["scene_xyz"] = xyz_v[dentro]                  # posizioni di gaussiane che stanno dentro
-
-
-def quaternione(R):
-    """Matrice di rotazione 3x3 (determinante +1) -> quaternione wxyz."""
-    w = np.sqrt(max(0.0, 1 + np.trace(R))) / 2
-    x = np.copysign(np.sqrt(max(0.0, 1 + R[0, 0] - R[1, 1] - R[2, 2])) / 2, R[2, 1] - R[1, 2])
-    y = np.copysign(np.sqrt(max(0.0, 1 - R[0, 0] + R[1, 1] - R[2, 2])) / 2, R[0, 2] - R[2, 0])
-    z = np.copysign(np.sqrt(max(0.0, 1 - R[0, 0] - R[1, 1] + R[2, 2])) / 2, R[1, 0] - R[0, 1])
-    return np.array([w, x, y, z])
-
-
-# appiattimento nello strato del piano: centro dentro +/- spessore, estensione verticale al piu' spessore / 2
-spessore = float(zona["spessore"])
-h_n = (nuove["scene_xyz"] - p0) @ n
-nuove["scene_xyz"] = nuove["scene_xyz"] - np.outer(h_n - np.clip(h_n, -spessore, spessore), n)
-Sigma = covariances(torch.from_numpy(np.abs(nuove["scene_scales"])).float(),
-                    torch.from_numpy(nuove["scene_rotq"]).float()).double().numpy()
-P = np.eye(3) - np.outer(n, n)
-verticale = np.minimum(np.sqrt(np.einsum("i,nij,j->n", n, Sigma, n)), spessore / 2)    # deviazione lungo la normale
-Sigma = P @ Sigma @ P + verticale[:, None, None] ** 2 * np.outer(n, n)
-valori, vettori = np.linalg.eigh(Sigma)
-vettori[np.linalg.det(vettori) < 0, :, 0] *= -1                    # rotazione vera (determinante +1)
-nuove["scene_scales"] = np.sqrt(np.maximum(valori, 1e-12)).astype(np.float32)
-nuove["scene_rotq"] = np.array([quaternione(V) for V in vettori], np.float32)
-print(f"appiattite {len(h_n)} gaussiane di B: altezza sul piano prima {h_n.min() * cm:+.1f}..{h_n.max() * cm:+.1f} cm, "
-      f"ora entro +/- {spessore * cm:.1f} cm")
 
 base = np.clip(colore(nuove, slice(None)) * guadagno, 0, 1)    # colore base di tutte le gaussiane incollate moltiplicato per il guadagno per renderlo uguale al tavolo della scena
 nuove["scene_shs"][:, 0] = (base - 0.5) / C0                   # converto colore di nuovo a sh0
