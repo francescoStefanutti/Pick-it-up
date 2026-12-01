@@ -78,9 +78,9 @@ def camera_from_colmap(K, R, t):
     return Camera(P.ravel())
 
 
-def load_views(scene, image_dir="images_4"):
-    cameras = read_cameras(f"{scene}/sparse_txt/cameras.txt")
-    images = read_images(f"{scene}/sparse_txt/images.txt")
+def load_views(scene, image_dir="images_4", colmap_dir="sparse_txt", prefisso=""):
+    cameras = read_cameras(f"{scene}/{colmap_dir}/cameras.txt")
+    images = read_images(f"{scene}/{colmap_dir}/images.txt")
 
     first = images[min(images)]
     height, width = np.array(Image.open(f"{scene}/{image_dir}/{first['name']}")).shape[:2]
@@ -88,6 +88,8 @@ def load_views(scene, image_dir="images_4"):
     views = []
     for image_id in sorted(images):
         image = images[image_id]
+        if not image['name'].startswith(prefisso):
+            continue
         camera = cameras[image["camera_id"]]
         K = camera["K"].copy()
         K[:2] *= width / camera["width"]

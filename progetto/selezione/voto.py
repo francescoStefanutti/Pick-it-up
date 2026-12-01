@@ -3,21 +3,23 @@ import matplotlib.pyplot as plt
 from PIL import Image
 import os as os
 import matplotlib.pyplot as plt
-
-from colmap_io import load_views, read_points3d
+import sys as sys 
+from colmap_io import load_views
 from proiezione_veloce import proiezione_veloce
 
-scene = "counter"
+scene = os.path.expanduser("~/Downloads/pacchetto_stanza2")
+cartella_maschere = sys.argv[1]
+views = load_views(scene, image_dir="immagini", colmap_dir="colmap", prefisso="A/")
+punti = np.load(f"{scene}/scena.npz")["scene_xyz"]
+x, y, z = punti[:, 0], punti[:, 1], punti[:, 2]
+scatola = (x > -0.3) & (x < 0.8) & (y > -0.3) & (y < 1.6) & (z > -0.1) & (z < 0.5)
+indici = np.where(scatola)[0]
+points = punti[indici]
 
-views = load_views(scene)
-points, colors = read_points3d(f"{scene}/sparse_txt/points3D.txt")
-view = views[0]
-photo = np.array(Image.open(view["path"]))
-cam = view["camera"]
-
-print(len(views), "foto,", len(points), "punti 3D")
-print("foto scelta:", view["name"], view["width"], "x", view["height"])
-print("centro della telecamera:", cam.center())
+visibili = np.zeros(len(points))
+dentro = np.zeros(len(points))
+nomi = sorted(f for f in os.listdir(cartella_maschere) if f.endswith(".png"))
+valutazione = nomi[::5]
 # Il problema: una foto dice in che direzione sta il guanto, non a che distanza.
 
 # Pensa alla foto come a una finestra. 
@@ -39,9 +41,11 @@ print("centro della telecamera:", cam.center())
 # Su 60 foto, il punto del muro cade sul bianco solo nelle poche in cui il guanto gli sta davanti, 
 # quindi prende una percentuale bassa.
 for view in views:
-    percorso = os.path.join("counter/masks", os.path.splitext(view["name"])[0] + ".png")
+    nome = os.path.basename(view["name"])
+    percorso = os.path.join(cartella_maschere, nome)
     #salto le foto che non hanno una maschera
     if not os.path.exists(percorso): continue
+    if nome in valutazione: continue
     maschera = np.array(Image.open(percorso)) > 0
     u, v, seen = proiezione_veloce(view["camera"], points, view["width"], view["height"])
     visibili += np.where(seen==1, 1,0)
@@ -53,6 +57,9 @@ for view in views:
 punteggio = dentro / np.maximum(visibili, 1)
 scelti = (punteggio >= 0.5) & (visibili >= 5)
 print(scelti.sum())
+scelti_tutti = np.zeros(len(punti), dtype=bool)
+scelti_tutti[indici[scelti]] = True
+np.save("stanza/scelti.npy", scelti_tutti)
 
 print("max foto che vedono un punto:", visibili.max())
 print("max voti sul bianco:", dentro.max())

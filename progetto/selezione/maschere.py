@@ -59,7 +59,9 @@ def calcola_maschere(cartella_frames, nomi, u, v, cartella_maschere, device="mps
             Image.fromarray(maschera.astype(np.uint8) * 255).save(os.path.join(cartella_maschere, nome))
 
 
-nomi = prepara_frames("counter/images_4", "counter/frames", passo=3)
-u, v = clicca("counter/frames/00000.jpg")
+cartella_foto = os.path.expanduser("~/Downloads/pacchetto_stanza2/immagini/A")
+
+nomi = prepara_frames(cartella_foto, "stanza/frames", passo=4)
+u, v = clicca("stanza/frames/00000.jpg")
 print(f"clic: u={u:.0f}, v={v:.0f}")
-calcola_maschere("counter/frames", nomi, u, v, "counter/masks")
+calcola_maschere("stanza/frames", nomi, u, v, "stanza/masks")
