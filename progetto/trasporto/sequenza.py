@@ -15,9 +15,8 @@ sequenza.py - le pose dello scheletro per l'animazione: avvicinamento, pausa al 
 Durate in secondi: il numero di pose viene da FPS. Salva anche articolazioni e rotazione della mano di ogni posa
 (serviranno al trasporto dell'oggetto).
 
-Uso (ambiente hugs, dalla cartella ml-hugs), dopo articolazioni.py e localizza.py per FOTOGRAMMA:
+Uso (ambiente hugs, dalla cartella ml-hugs), dopo posiziona.py e localizza.py (scena in metri, scala 1):
     python -m progetto.trasporto.sequenza
-    SEQ=stanza2 python -m progetto.trasporto.sequenza       # dopo posiziona.py e localizza.py (scena in metri, scala 1)
 """
 import os
 
@@ -29,8 +28,8 @@ from scipy.spatial.transform import Rotation, Slerp
 from hugs.cfg.constants import SMPL_PATH
 from hugs.models.modules.smpl_layer import SMPL
 
-SEQ = os.environ.get("SEQ", "stanza")
-FOTOGRAMMA = int(os.environ.get("FOTOGRAMMA", 0 if SEQ == "stanza2" else 120))   # stanza2: scheletro di posiziona.py (f000)
+SEQ = "stanza2"
+FOTOGRAMMA = 0                           # numero nei nomi dei file: scheletro di posiziona.py (f000)
 BRACCIO = [14, 17, 19, 21]               # clavicola, spalla, gomito, polso destri
 SCHIENA = [3, 6, 9]                      # spina: permette all'avatar di chinarsi sul tavolo
 ARTICOLAZIONI = BRACCIO + SCHIENA        # le articolazioni che l'IK puo' ruotare
@@ -44,12 +43,12 @@ MEZZA_MANO_CM = 2.0                      # l'IK porta li' l'articolazione della 
 LAMBDA_MANO = float(os.environ.get("LAMBDA_MANO", 0.1))   # sollevamento: peso della rotazione della mano (||dR||^2 ~ 2 theta^2: 5 gradi costano come la mano a ~4 cm)
 SPALLA, GOMITO, MANO = 17, 19, 23        # numeri delle articolazioni usate per nome piu' avanti
 
-scheletro = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")    # lo scheletro del fotogramma, da articolazioni.py
+scheletro = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")    # lo scheletro dell'avatar nella scena, da posiziona.py
 loc = np.load(f"export/{SEQ}_localizzazione.npz")                  # punto di presa, tavolo e scala, da localizza.py
 su, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]          # il "su" e' la normale del tavolo; p_tavolo e' un punto del piano
 bersaglio = loc["punto_presa"] - loc["avvicinamento"] * MEZZA_MANO_CM / float(loc["cm_per_unita"]) # bersaglio: punto di presa spostato verso l'esterno dell'oggetto (-avvicinamento) di mezza mano, se no l'articolazione della mano finisce sulla superficie e meta' mano entra nell'oggetto
-scala = float(scheletro["scala"])                                  # unita' della scena per metro (smpl_scale del fotogramma, quella con cui HUGS mette in posa l'avatar)
-smpl = SMPL(SMPL_PATH)                                             # stesso modello usato in articolazioni.py
+scala = float(scheletro["scala"])                                  # unita' della scena per metro: 1, scena in metri (posiziona.py); e' lo smpl_scale con cui HUGS mette in posa l'avatar
+smpl = SMPL(SMPL_PATH)                                             # stesso modello usato in posiziona.py
 forma = torch.from_numpy(scheletro["forma"]).float()[None]         # forma e orientamento non cambiano durante l'animazione
 orientamento = torch.from_numpy(scheletro["orientamento"]).float()[None]
 posa0 = torch.from_numpy(scheletro["posa"]).float().view(23, 3)    # la posa iniziale, una riga per articolazione: riga j-1 = articolazione j
@@ -103,7 +102,7 @@ posa_presa1 = ik(bersaglio, posa0, posa0, spostamento_presa, PASSI_PRESA)   # pr
 # secondo passaggio, regolarizzato verso se stesso: la mano arriva davvero sul bersaglio, cosi' il sollevamento
 # (regolarizzato verso la posa di presa) non parte con uno scatto
 posa_presa = ik(bersaglio, posa_presa1, posa_presa1, spostamento_presa, PASSI_PRESA)
-cm = float(loc["cm_per_unita"])                     # cm per unita' (mediana di smpl_scale, come in localizza.py)
+cm = float(loc["cm_per_unita"])                     # cm per unita': 100, scena in metri (da localizza.py)
 for nome, p in [("primo", posa_presa1), ("secondo", posa_presa)]:  # quanto e' lontana la mano dal bersaglio dopo ogni passaggio
     mano = scheletro_nella_scena(p, spostamento_presa)[0][MANO].detach().numpy()
     print(f"posa di presa, {nome} passaggio: mano a {np.linalg.norm(mano - bersaglio) * cm:.1f} cm dal bersaglio")

@@ -1,6 +1,6 @@
 """
 video.py - il video dell'animazione: per ogni posa la persona vestita da veste.py e l'oggetto trasportato, disegnati
-nella scena senza oggetto con gsplat dalla telecamera di un fotogramma, poi le immagini unite in un .mp4 con ffmpeg.
+nella scena con gsplat da una telecamera di A (COLMAP in metri), poi le immagini unite in un .mp4 con ffmpeg.
 
 Trasporto dell'oggetto (le gaussiane tolte da rimuovi.py, export/<SEQ>_oggetto.npz):
   - prima del contatto resta fermo;
@@ -11,15 +11,13 @@ Trasporto dell'oggetto (le gaussiane tolte da rimuovi.py, export/<SEQ>_oggetto.n
 Scena: finche' l'oggetto non si muove (avvicinamento e pausa) si disegna la scena ORIGINALE (SCENA_ORIGINALE), con
 l'oggetto al suo posto e senza rimozione ne' riempimento; dalla prima posa del sollevamento si disegna SCENA (senza
 oggetto, o riempita) piu' l'oggetto trasportato. Cosi' la zona sostituita si vede solo quando l'oggetto se n'e' andato
-(in stanza2 il tavolo vuoto di B ha gaussiane fino a 5-7 cm sopra il piano, che coprirebbero la base dell'oggetto).
+(il tavolo vuoto di B ha gaussiane fino a 5-7 cm sopra il piano, che coprirebbero la base dell'oggetto).
 La scena (gsplat, grado 3) e la persona (HUGS, grado 0) si disegnano insieme: alla persona si aggiungono coefficienti
 nulli fino al grado della scena. Video: libx264, -pix_fmt yuv420p, larghezza e altezza pari.
 
-stanza2 (SEQ=stanza2): scena riempita (riempi.py) e telecamera VISTA tra le foto di A, da COLMAP in metri.
-
-Uso (ambiente cv, dalla cartella ml-hugs), dopo veste.py e rimuovi.py:
+Uso (ambiente cv, dalla cartella ml-hugs), dopo veste.py e riempi.py:
     python -m progetto.trasporto.video
-    SEQ=stanza2 python -m progetto.trasporto.video          # dopo veste.py e riempi.py
+    VISTA=A/01439.png python -m progetto.trasporto.video     # da un'altra foto di A
 """
 import os
 import subprocess
@@ -30,14 +28,13 @@ import torch
 
 from progetto.comune.armoniche import matrice_rotazione
 from progetto.comune.colmap_metrico import camera_gsplat, viste_metriche
-from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, render
+from progetto.comune.render_gsplat import gaussians_from_npz, render
 
-SEQ = os.environ.get("SEQ", "stanza")
-METRICO = SEQ == "stanza2"                     # scena in metri, telecamere da COLMAP
-FOTOGRAMMA = int(os.environ.get("FOTOGRAMMA", 0 if METRICO else 120))
-VISTA = os.environ.get("VISTA", "A/00000.png") if METRICO else 120   # da dove si guarda: foto di A, o fotogramma esportato
-SCENA = f"export/{SEQ}_scena_riempita.npz" if METRICO else f"export/{SEQ}_scena_senza_oggetto.npz"
-SCENA_ORIGINALE = f"export/{SEQ}_scena_gsplat_A_denso.npz" if METRICO else f"export/{SEQ}_scena.npz"   # quella di localizza.py
+SEQ = "stanza2"
+FOTOGRAMMA = 0                                 # numero nei nomi dei file (f000, da posiziona.py)
+VISTA = os.environ.get("VISTA", "A/00000.png") # da dove si guarda: una foto di A
+SCENA = f"export/{SEQ}_scena_riempita.npz"     # da riempi.py
+SCENA_ORIGINALE = f"export/{SEQ}_scena_gsplat_A_denso.npz"   # quella di localizza.py
 OGGETTO = f"export/{SEQ}_oggetto.npz"
 MANO = 23
 BIANCO = torch.ones(3, device="cuda")
@@ -69,12 +66,8 @@ grado = int(dati_scena["scene_sh_degree"])
 scena = gaussians_from_npz(dati_scena, "scene")
 oggetto = gaussians_from_npz(np.load(OGGETTO), "scene")
 oggetto["shs"] = oggetto["shs"][:, :(grado + 1) ** 2]                    # stesso grado della scena
-if METRICO:
-    cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == VISTA))
-    nome_vista = VISTA.replace("/", "_").replace(".png", "")
-else:
-    cam = camera_from_npz(np.load(f"export/{SEQ}_fotogrammi/{VISTA:05d}.npz"))
-    nome_vista = f"{VISTA:03d}"
+cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == VISTA))
+nome_vista = VISTA.replace("/", "_").replace(".png", "")
 immagini = f"output/progetto/trasporto/video_{SEQ}_f{FOTOGRAMMA:03d}_vista{nome_vista}"
 os.makedirs(immagini, exist_ok=True)
 

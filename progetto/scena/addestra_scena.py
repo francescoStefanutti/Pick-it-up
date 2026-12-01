@@ -1,47 +1,38 @@
 """
-addestra_scena.py - la scena di una sequenza (stanza, tavolo, oggetti) come gaussiane, addestrata con gsplat.
+addestra_scena.py - la scena di stanza2 (stanza, tavolo, oggetti) come gaussiane, addestrata con gsplat.
 
-Perche': la scena di HUGS e' addestrata insieme alla persona e senza i fotogrammi esclusi (74-84 in stanza, i primi
-piani del tavolo). Qui si addestra solo la scena, con TUTTI i fotogrammi, sullo stesso modello COLMAP di NeuMan che
-legge HUGS: le telecamere sono le stesse, quindi le gaussiane stanno nello stesso sistema di riferimento della
-persona di HUGS e dei nostri export.
+Le riprese A (stanza con gli oggetti) e B (tavolo vuoto) non hanno persone: si addestra una cartella di immagini alla
+volta sul modello COLMAP in metri di progetto/riferimento/metro.py, quindi le gaussiane stanno gia' nel riferimento
+del tavolo (metri, z in su).
 
 Passi:
-1. telecamere (PINHOLE), immagini raddrizzate e maschere della persona di NeuMan (data/neuman/dataset/<SEQ>);
-2. punti iniziali: i punti sparsi di COLMAP piu' punti presi dalle profondita' dense di COLMAP (persona esclusa);
+1. telecamere (PINHOLE) e immagini raddrizzate della cartella CARTELLA (A o B); le immagini restano nella memoria del
+   PC e vanno sulla GPU una alla volta (406 immagini 1080x1928 = 2,5 GB); ESCLUSI: tratti con l'ombra di chi filma,
+   non usati per addestrare (le telecamere restano nel COLMAP); un'immagine ogni 8 tenuta da parte per la valutazione;
+2. punti iniziali: i punti sparsi di COLMAP (con VARIANTE=_denso anche punti dalle profondita' dense);
 3. gaussiane iniziali: centro = punto, colore = colore del punto, scala = distanza media dai 3 punti piu' vicini;
-4. addestramento: a ogni passo una foto a caso, rendering con gsplat, perdita 0,8 L1 + 0,2 (1 - SSIM) solo fuori
-   dalla persona (maschera allargata di MARGINE_PX e allungata in basso di MARGINE_SOTTO_PX, per scarpe e ombra);
+4. addestramento: a ogni passo una foto a caso, rendering con gsplat, perdita 0,8 L1 + 0,2 (1 - SSIM);
    densificazione e potatura con la DefaultStrategy di gsplat;
+   correzione di colore per immagine (esposizione e bilanciamento del bianco automatici del telefono): l'immagine
+   disegnata diventa guadagno_i * immagine + scarto_i, 3 + 3 numeri per immagine imparati con le gaussiane, con una
+   piccola penalita' verso (1, 0). Le gaussiane salvate hanno il colore "medio", senza correzione;
    checkpoint con tutto lo stato ogni CKPT_OGNI passi: se nella cartella ce n'e' uno, lo script riparte da li';
-5. uscita: export/<SEQ>_scena_gsplat<VERSIONE>.npz con i campi scene_* di <SEQ>_scena.npz (valori gia' attivati), salvata
-   prima della valutazione;
-6. valutazione sui fotogrammi di validazione di HUGS (PSNR e SSIM fuori dalla persona), anche per la scena di
-   HUGS (export/<SEQ>_scena.npz, solo colore base) per confronto, se c'e'.
+5. uscita: export/<SEQ>_scena_gsplat<VERSIONE>.npz con i campi scene_* (valori gia' attivati), salvata prima della
+   valutazione;
+6. valutazione (PSNR e SSIM) sulle immagini tenute da parte. Non hanno una correzione di colore imparata: si stima con
+   i minimi quadrati sull'immagine stessa (6 numeri, non toccano la geometria) e si stampa il PSNR con e senza.
 
-Sorgente "colmap" (stanza2, riprese senza persone): modello COLMAP in metri di progetto/riferimento/metro.py, una
-cartella di immagini alla volta (A = stanza con gli oggetti, B = tavolo vuoto), nessuna maschera, solo punti sparsi.
-  - immagini tenute nella memoria del PC e portate sulla GPU una alla volta (406 immagini 1080x1928 = 2,5 GB);
-  - ESCLUSI: tratti con l'ombra di chi filma, non usati per addestrare (le telecamere restano nel COLMAP);
-  - correzione di colore per immagine (esposizione e bilanciamento del bianco automatici del telefono): l'immagine
-    disegnata diventa guadagno_i * immagine + scarto_i, 3 + 3 numeri per immagine imparati con le gaussiane, con una
-    piccola penalita' verso (1, 0). Le gaussiane salvate hanno il colore "medio", senza correzione. In valutazione le
-    immagini tenute da parte non hanno una correzione imparata: si stima con i minimi quadrati sull'immagine stessa
-    (6 numeri, non toccano la geometria) e si stampa il PSNR con e senza.
-
-Uso (ambiente cv, dalla cartella ml-hugs):
-    python -m progetto.scena.addestra_scena
-    CARTELLA=B python -m progetto.scena.addestra_scena          # tavolo vuoto di stanza2
-    VARIANTE=_denso python -m progetto.scena.addestra_scena     # A contro le nuvole (sotto)
-
-Variante "_denso" (stanza2, contro le nuvole davanti alle telecamere; uscita export/<SEQ>_scena_gsplat_A_denso.npz):
-  - punti iniziali anche dalle profondita' dense di COLMAP (progetto/colmap/denso.py, una immagine ogni OGNI),
-    come per stanza;
+Variante "_denso" (contro le nuvole davanti alle telecamere; uscita export/<SEQ>_scena_gsplat_A_denso.npz):
+  - punti iniziali anche dalle profondita' dense di COLMAP (progetto/colmap/denso.py, una immagine ogni OGNI);
   - perdita sulla profondita': dove una vista ha osservato un punto di COLMAP, la profondita' disegnata deve
     coincidere (in disparita', 1/profondita'), con peso PESO_PROFONDITA;
   - scavo dello spazio libero (come pulisci_scena.py) ogni SCAVO_OGNI passi su SCAVO_VISTE viste a caso: via le
     gaussiane molto piu' vicine alla telecamera dei punti che quella vista ha osservato.
-    PASSI=1000 python -m progetto.scena.addestra_scena          # prova breve (memoria e tempo)
+
+Uso (ambiente cv, dalla cartella ml-hugs; sulla VM con gli script di progetto/vm/):
+    VARIANTE=_denso python -m progetto.scena.addestra_scena               # A, la scena usata dalla catena
+    CARTELLA=B VARIANTE=_denso python -m progetto.scena.addestra_scena    # B, il tavolo vuoto
+    PASSI=1000 python -m progetto.scena.addestra_scena                    # prova breve (memoria e tempo)
 """
 import math
 import os
@@ -57,30 +48,22 @@ from gsplat.strategy import DefaultStrategy
 from gsplat.strategy.ops import remove
 
 SEQ = "stanza2"
-SORGENTE = "colmap"             # "neuman": il video principale (modello di NeuMan, persona mascherata, profondita' dense);
-                                # "tavolo_vuoto": il video del tavolo vuoto (telecamere da allinea_tavolo.py, niente persona)
-                                # "colmap": stanza2, modello COLMAP in metri, cartella CARTELLA, niente persona
-CARTELLA = os.environ.get("CARTELLA", "A")     # solo per "colmap": A (stanza con gli oggetti) o B (tavolo vuoto)
-VARIANTE = os.environ.get("VARIANTE", "")      # "" come prima; "_denso": profondita' dense, perdita di profondita', scavo
-VERSIONE = {"neuman": "_v2", "tavolo_vuoto": "_tavolo_vuoto", "colmap": f"_{CARTELLA}"}[SORGENTE] + VARIANTE   # suffisso di uscita
-DENSO = SORGENTE == "colmap" and VARIANTE == "_denso"
+CARTELLA = os.environ.get("CARTELLA", "A")     # A (stanza con gli oggetti) o B (tavolo vuoto)
+VARIANTE = os.environ.get("VARIANTE", "")      # "": solo punti sparsi; "_denso": profondita' dense, perdita di profondita', scavo
+VERSIONE = f"_{CARTELLA}{VARIANTE}"            # suffisso di uscita
+DENSO = VARIANTE == "_denso"
 PESO_PROFONDITA = 0.1 if DENSO else 0.0        # perdita sulla disparita' dei punti di COLMAP
 MAX_GAUSSIANE = int(os.environ.get("MAX_GAUSSIANE", 0))   # 0 = nessun tetto; oltre, la densificazione si ferma
 SCAVO_OGNI, SCAVO_VISTE = 1000, 40             # scavo dello spazio libero: ogni quanti passi, su quante viste a caso
 SCAVO_CELLA, SCAVO_RAPPORTO, SCAVO_MIN, SCAVO_FRAZIONE = 16, 0.7, 3, 0.5   # come in pulisci_scena.py
 PASSI = int(os.environ.get("PASSI", 30_000))
-ESCLUSI = {"A": (1766, 2040), "B": (1909, 2200)}   # "colmap": fotogrammi (indice nel video) con l'ombra di chi filma
-CORREZIONE_COLORE = SORGENTE == "colmap"       # guadagno e scarto per canale per ogni immagine
+ESCLUSI = {"A": (1766, 2040), "B": (1909, 2200)}   # fotogrammi (indice nel video) con l'ombra di chi filma
 PENALITA_COLORE = 0.01                         # quanto si tiene la correzione vicina a (1, 0)
 SH_MAX = 3                      # grado massimo delle armoniche sferiche (un grado in piu' ogni 1000 passi)
-MARGINE_PX = 20                 # di quanto si allarga la maschera della persona, per non imparare i suoi bordi
-MARGINE_SOTTO_PX = 40           # di quanto si allunga ancora verso il basso: scarpe e ombra sul pavimento
 OGNI = 4                        # punti dalle profondita' dense: un fotogramma ogni OGNI
 PUNTI_PER_FOTO = 20_000         # ... e al massimo tanti punti per fotogramma
-TIENI_VALIDAZIONE = True        # True: i fotogrammi di validazione di HUGS non si usano per addestrare
-BIANCO = 1.0                    # sfondo, come in HUGS
+BIANCO = 1.0                    # sfondo bianco
 CKPT_OGNI = 5_000               # checkpoint con tutto lo stato ogni tanti passi; se ce n'e' uno si riparte da li'
-d = f"data/neuman/dataset/{SEQ}"
 cartella_ckpt = f"output/progetto/scena/ckpt_{SEQ}{VERSIONE}"
 os.makedirs(cartella_ckpt, exist_ok=True)
 ckpt_salvati = sorted(f for f in os.listdir(cartella_ckpt) if f.endswith(".pt"))
@@ -88,99 +71,50 @@ ckpt = torch.load(f"{cartella_ckpt}/{ckpt_salvati[-1]}", map_location="cuda") if
 dev = "cuda"
 torch.manual_seed(0); random.seed(0); np.random.seed(0)
 
-# ---------- 1. telecamere, immagini, maschere ----------
-if SORGENTE == "colmap":                                      # stanza2: modello in metri, una cartella, foto raddrizzate
-    m = f"data/{SEQ}/colmap/metrico"
-    righe = [l.split() for l in open(f"{m}/images.txt") if not l.startswith("#")][::2]
-    righe = sorted([r for r in righe if r[9].startswith(f"{CARTELLA}/")], key=lambda r: r[9])
-    cam = {r[0]: r for r in [l.split() for l in open(f"{m}/cameras.txt") if not l.startswith("#")]}[righe[0][8]]
-    L, A = int(cam[2]), int(cam[3])                           # una telecamera per cartella
-    fx, fy, cx, cy = map(float, cam[4:8])
-    K = torch.tensor([[fx, 0, cx], [0, fy, cy], [0, 0, 1]], device=dev)
-    nomi, viste, ids = [], [], []
-    for r in righe:
-        ids.append(int(r[0]))
-        qw, qx, qy, qz, tx, ty, tz = map(float, r[1:8])
-        R = np.array([[1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
-                      [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
-                      [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
-        V = np.eye(4); V[:3, :3] = R; V[:3, 3] = [tx, ty, tz]
-        nomi.append(r[9]); viste.append(V)
-    viste = torch.tensor(np.array(viste), dtype=torch.float32, device=dev)
-    n = len(nomi)
-    cartella_img = f"data/{SEQ}/colmap/raddrizzate/images"
-    foto = torch.stack([torch.from_numpy(imageio.imread(f"{cartella_img}/{x}")[..., :3]) for x in nomi]).pin_memory()  # sul PC
-    persona = torch.zeros(1, 1, dtype=torch.bool).expand(n, A, L)   # nessuna persona (vista senza memoria in piu')
-    esclusi = [i for i, x in enumerate(nomi) if ESCLUSI[CARTELLA][0] <= int(x[2:7]) <= ESCLUSI[CARTELLA][1]]
-    val = [i for i in range(n) if i not in esclusi][4::8]     # un'immagine ogni 8 (tra le non escluse) per la valutazione
-    print(f"esclusi per l'ombra: {len(esclusi)} fotogrammi ({nomi[esclusi[0]]} - {nomi[esclusi[-1]]})")
-elif SORGENTE == "tavolo_vuoto":                                # telecamere gia' nel sistema della scena, foto raddrizzate
-    t = np.load(f"export/{SEQ}_tavolo_vuoto_camere.npz")
-    nomi = list(t["nomi"])
-    viste = torch.tensor(t["viste"], dtype=torch.float32, device=dev)
-    K = torch.tensor(t["K"], dtype=torch.float32, device=dev)
-    L, A = int(t["larghezza"]), int(t["altezza"])
-    n = len(nomi)
-    foto = torch.stack([torch.from_numpy(imageio.imread(f"{d}_congiunto/raddrizzate/images/{x}")[..., :3]) for x in nomi]).to(dev)
-    persona = torch.zeros(foto.shape[:3], dtype=torch.bool, device=dev)   # nessuna persona da mascherare
-    val = list(range(4, n, 8))                                 # un'immagine ogni 8 per la valutazione
-else:
-    cam = [l.split() for l in open(f"{d}/sparse/cameras.txt") if not l.startswith("#")][0]
-    L, A = int(cam[2]), int(cam[3])
-    fx, fy, cx, cy = map(float, cam[4:8])
-    K = torch.tensor([[fx, 0, cx], [0, fy, cy], [0, 0, 1]], device=dev)
-
-    nomi, viste = [], []                                          # viste: matrici mondo -> telecamera 4x4
-    righe = [l.split() for l in open(f"{d}/sparse/images.txt") if not l.startswith("#")][::2]
-    for r in sorted(righe, key=lambda r: r[9]):
-        qw, qx, qy, qz, tx, ty, tz = map(float, r[1:8])
-        R = np.array([[1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
-                      [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
-                      [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
-        V = np.eye(4); V[:3, :3] = R; V[:3, 3] = [tx, ty, tz]
-        nomi.append(r[9]); viste.append(V)
-    viste = torch.tensor(np.array(viste), dtype=torch.float32, device=dev)
-    n = len(nomi)
-
-    foto = torch.stack([torch.from_numpy(imageio.imread(f"{d}/images/{x}")[..., :3]) for x in nomi]).to(dev)  # uint8
-    persona = torch.stack([torch.from_numpy(imageio.imread(f"{d}/segmentations/{x}") < 128) for x in nomi]).to(dev)
-    persona = F.max_pool2d(persona[:, None].float(), 2 * MARGINE_PX + 1, stride=1, padding=MARGINE_PX)    # in ogni direzione
-    persona = F.max_pool2d(F.pad(persona, (0, 0, MARGINE_SOTTO_PX, 0)), (MARGINE_SOTTO_PX + 1, 1), stride=1)[:, 0] > 0
-    # la seconda riga: ogni pixel diventa persona se lo e' uno dei MARGINE_SOTTO_PX pixel sopra di lui -> maschera allungata in basso
-
-    # fotogrammi di validazione di HUGS: la stessa formula di get_data_splits (hugs/datasets/neuman.py), prima meta'
-    passo_val = int(1 / (n // 5) * n)
-    lista_val = list(range(n))[passo_val // 2::passo_val]
-    val = lista_val[:len(lista_val) // 2]
-esclusi = esclusi if SORGENTE == "colmap" else []
-addestramento = [i for i in range(n) if not (TIENI_VALIDAZIONE and i in val) and i not in esclusi]
+# ---------- 1. telecamere e immagini ----------
+m = f"data/{SEQ}/colmap/metrico"                              # modello COLMAP in metri (A e B insieme)
+righe = [l.split() for l in open(f"{m}/images.txt") if not l.startswith("#")][::2]
+righe = sorted([r for r in righe if r[9].startswith(f"{CARTELLA}/")], key=lambda r: r[9])
+cam = {r[0]: r for r in [l.split() for l in open(f"{m}/cameras.txt") if not l.startswith("#")]}[righe[0][8]]
+L, A = int(cam[2]), int(cam[3])                               # una telecamera per cartella
+fx, fy, cx, cy = map(float, cam[4:8])
+K = torch.tensor([[fx, 0, cx], [0, fy, cy], [0, 0, 1]], device=dev)
+nomi, viste, ids = [], [], []
+for r in righe:
+    ids.append(int(r[0]))
+    qw, qx, qy, qz, tx, ty, tz = map(float, r[1:8])
+    R = np.array([[1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+                  [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+                  [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
+    V = np.eye(4); V[:3, :3] = R; V[:3, 3] = [tx, ty, tz]
+    nomi.append(r[9]); viste.append(V)
+viste = torch.tensor(np.array(viste), dtype=torch.float32, device=dev)
+n = len(nomi)
+cartella_img = f"data/{SEQ}/colmap/raddrizzate/images"
+foto = torch.stack([torch.from_numpy(imageio.imread(f"{cartella_img}/{x}")[..., :3]) for x in nomi]).pin_memory()  # sul PC
+esclusi = [i for i, x in enumerate(nomi) if ESCLUSI[CARTELLA][0] <= int(x[2:7]) <= ESCLUSI[CARTELLA][1]]
+val = [i for i in range(n) if i not in esclusi][4::8]         # un'immagine ogni 8 (tra le non escluse) per la valutazione
+print(f"esclusi per l'ombra: {len(esclusi)} fotogrammi ({nomi[esclusi[0]]} - {nomi[esclusi[-1]]})")
+addestramento = [i for i in range(n) if i not in val and i not in esclusi]
 print(f"{n} fotogrammi {L}x{A}; addestramento {len(addestramento)}, validazione {val}")
 
 # ---------- 2. punti iniziali (solo se non si riparte da un checkpoint) ----------
-if SORGENTE == "colmap":                                      # punti sparsi del modello in metri (A e B insieme)
-    tutti = [l.split() for l in open(f"{m}/points3D.txt") if not l.startswith("#")]
-    p = tutti if ckpt is None else []
-    xyz = [np.array([[float(v) for v in r[1:4]] for r in p]).reshape(-1, 3)]
-    rgb = [np.array([[float(v) for v in r[4:7]] for r in p]).reshape(-1, 3) / 255]
-    if DENSO:                                                 # per ogni vista, i punti sparsi che ha osservato
-        punti_sparsi = torch.tensor(np.array([[float(v) for v in r[1:4]] for r in tutti]), dtype=torch.float32, device=dev)
-        osservati = {}
-        for k, r in enumerate(tutti):
-            for im in r[8::2]:                                # traccia: (IMAGE_ID, POINT2D_IDX) ...
-                osservati.setdefault(int(im), []).append(k)
-        osservati = [torch.tensor(osservati.get(ids[i], []), dtype=torch.long, device=dev) for i in range(n)]
-elif SORGENTE == "tavolo_vuoto":                                # punti sparsi del modello congiunto, gia' nella scena
-    p = t["punti"] if ckpt is None else []
-    xyz, rgb = [np.asarray(p).reshape(-1, 3)], [t["colori"] if ckpt is None else np.zeros((0, 3))]
-else:
-    p = [l.split() for l in open(f"{d}/sparse/points3D.txt") if not l.startswith("#")] if ckpt is None else []
-    xyz = [np.array([[float(v) for v in r[1:4]] for r in p])]
-    rgb = [np.array([[float(v) for v in r[4:7]] for r in p]) / 255]
+tutti = [l.split() for l in open(f"{m}/points3D.txt") if not l.startswith("#")]   # punti sparsi del modello in metri
+p = tutti if ckpt is None else []
+xyz = [np.array([[float(v) for v in r[1:4]] for r in p]).reshape(-1, 3)]
+rgb = [np.array([[float(v) for v in r[4:7]] for r in p]).reshape(-1, 3) / 255]
+if DENSO:                                                     # per ogni vista, i punti sparsi che ha osservato
+    punti_sparsi = torch.tensor(np.array([[float(v) for v in r[1:4]] for r in tutti]), dtype=torch.float32, device=dev)
+    osservati = {}
+    for k, r in enumerate(tutti):
+        for im in r[8::2]:                                    # traccia: (IMAGE_ID, POINT2D_IDX) ...
+            osservati.setdefault(int(im), []).append(k)
+    osservati = [torch.tensor(osservati.get(ids[i], []), dtype=torch.long, device=dev) for i in range(n)]
 
 
 def leggi_profondita(nome):
     """Mappa di profondita' geometrica di COLMAP (formato: 'larghezza&altezza&canali&' poi float32 per colonne)."""
-    cartella = f"data/{SEQ}/colmap/denso/stereo/depth_maps" if SORGENTE == "colmap" else f"{d}/depth_maps"
+    cartella = f"data/{SEQ}/colmap/denso/stereo/depth_maps"
     if not os.path.exists(f"{cartella}/{nome}.geometric.bin"):
         return None                                                        # mappa mancante: si salta
     with open(f"{cartella}/{nome}.geometric.bin", "rb") as f:
@@ -191,13 +125,12 @@ def leggi_profondita(nome):
         return np.fromfile(f, np.float32).reshape((w, h, c), order="F").transpose(1, 0, 2).squeeze()
 
 
-for i in range(0, n, OGNI) if ckpt is None and (SORGENTE == "neuman" or DENSO) else []:   # profondita' dense
+for i in range(0, n, OGNI) if ckpt is None and DENSO else []:   # profondita' dense
     z = leggi_profondita(nomi[i])
     if z is None:
         continue
     s = z.shape[1] / L                                                     # mappe ridotte (denso.py): 560 / 1080
-    libera = ~persona[i].cpu().numpy() if SORGENTE == "neuman" else True  # stanza2: nessuna persona da escludere
-    v, u = np.nonzero((z > 0) & libera)
+    v, u = np.nonzero(z > 0)
     scelti = np.random.choice(len(v), min(PUNTI_PER_FOTO, len(v)), replace=False)
     v, u = v[scelti], u[scelti]
     zz = z[v, u]
@@ -310,25 +243,20 @@ for passo in range(inizio, PASSI):
     vera = foto[i].to(dev, non_blocking=True).float() / 255             # la foto va sulla GPU solo adesso
     img, info, prof = disegna(i, min(passo // 1000, SH_MAX), profondita=DENSO)
     strategia.step_pre_backward(params, ottimizzatori, stato, passo, info)
-    if CORREZIONE_COLORE:                                                 # luce e tinta di questa immagine
-        img = img * colore["guadagno"][i] + colore["scarto"][i]
-    fuori = ~persona[i].to(dev)
-    l1 = ((img - vera).abs().mean(-1) * fuori).sum() / fuori.sum()
-    vera_senza_persona = torch.where(fuori[..., None], vera, img.detach())     # dove c'e' la persona niente gradiente
-    perdita = 0.8 * l1 + 0.2 * (1 - ssim(img, vera_senza_persona))
+    img = img * colore["guadagno"][i] + colore["scarto"][i]               # luce e tinta di questa immagine
+    perdita = 0.8 * (img - vera).abs().mean() + 0.2 * (1 - ssim(img, vera))
     if DENSO and len(osservati[i]):                                       # profondita' dei punti osservati da questa vista
         q = punti_sparsi[osservati[i]] @ viste[i, :3, :3].T + viste[i, :3, 3]
         u, v = fx * q[:, 0] / q[:, 2] + cx, fy * q[:, 1] / q[:, 2] + cy
         ok = (q[:, 2] > 0.1) & (u >= 0) & (u < L) & (v >= 0) & (v < A)
         disegnata = prof[v[ok].long(), u[ok].long()].clamp_min(0.05)
         perdita = perdita + PESO_PROFONDITA * (1 / disegnata - 1 / q[ok, 2]).abs().mean()   # in disparita' (1/m)
-    if CORREZIONE_COLORE:                                                 # niente deriva: vicino a guadagno 1, scarto 0
-        perdita = perdita + PENALITA_COLORE * (((colore["guadagno"][i] - 1) ** 2).sum() + (colore["scarto"][i] ** 2).sum())
+    # correzione di colore senza deriva: vicina a guadagno 1, scarto 0
+    perdita = perdita + PENALITA_COLORE * (((colore["guadagno"][i] - 1) ** 2).sum() + (colore["scarto"][i] ** 2).sum())
     perdita.backward()
     for o in ottimizzatori.values():
         o.step(); o.zero_grad(set_to_none=True)
-    if CORREZIONE_COLORE:
-        ottimizzatore_colore.step(); ottimizzatore_colore.zero_grad(set_to_none=True)
+    ottimizzatore_colore.step(); ottimizzatore_colore.zero_grad(set_to_none=True)
     calo_centri.step()
     strategia.step_post_backward(params, ottimizzatori, stato, passo, info, packed=True)
     if MAX_GAUSSIANE and len(params["means"]) > MAX_GAUSSIANE and strategia.refine_stop_iter > passo:
@@ -349,7 +277,7 @@ for passo in range(inizio, PASSI):
                    f"{cartella_ckpt}/passo_{passo + 1:06d}.pt")
         print(f"checkpoint salvato: passo {passo + 1}")
 
-# ---------- 5. uscita con i campi di <SEQ>_scena.npz (prima della valutazione, cosi' non si perde) ----------
+# ---------- 5. uscita con i campi scene_* (prima della valutazione, cosi' non si perde) ----------
 with torch.no_grad():
     np.savez(f"export/{SEQ}_scena_gsplat{VERSIONE}.npz",
              scene_xyz=params["means"].cpu().numpy(),
@@ -358,23 +286,15 @@ with torch.no_grad():
              scene_opacity=torch.sigmoid(params["opacities"])[:, None].cpu().numpy(),
              scene_shs=torch.cat([params["sh0"], params["shN"]], 1).cpu().numpy(),
              scene_sh_degree=np.array(SH_MAX))
-    if CORREZIONE_COLORE:                                                 # la correzione imparata, per i controlli
-        g = colore["guadagno"].cpu().numpy()
-        np.savez(f"export/{SEQ}_correzione_colore{VERSIONE}.npz", nomi=np.array(nomi), guadagno=g,
-                 scarto=colore["scarto"].cpu().numpy())
-        print(f"correzione di colore imparata: guadagno R G B da {g.min(0).round(2)} a {g.max(0).round(2)}")
+    g = colore["guadagno"].cpu().numpy()                                  # la correzione imparata, per i controlli
+    np.savez(f"export/{SEQ}_correzione_colore{VERSIONE}.npz", nomi=np.array(nomi), guadagno=g,
+             scarto=colore["scarto"].cpu().numpy())
+    print(f"correzione di colore imparata: guadagno R G B da {g.min(0).round(2)} a {g.max(0).round(2)}")
 print(f"salvato export/{SEQ}_scena_gsplat{VERSIONE}.npz ({len(params['means'])} gaussiane)")
 
-# ---------- 6. valutazione fuori dalla persona, con la scena di HUGS per confronto se c'e' ----------
-g_hugs = None
-if SORGENTE == "neuman" and os.path.exists(f"export/{SEQ}_scena.npz"):
-    hugs = np.load(f"export/{SEQ}_scena.npz")
-    g_hugs = {k: torch.tensor(hugs[f"scene_{k}"], device=dev) for k in ("xyz", "scales", "rotq", "opacity", "shs")}
-
-
-def psnr_ssim(img, vera, fuori):
-    mse = (((img - vera) ** 2).mean(-1) * fuori).sum() / fuori.sum()
-    return (-10 * torch.log10(mse)).item(), ssim(img, torch.where(fuori[..., None], vera, img)).item()
+# ---------- 6. valutazione sulle immagini tenute da parte ----------
+def psnr_ssim(img, vera):
+    return (-10 * torch.log10(((img - vera) ** 2).mean())).item(), ssim(img, vera).item()
 
 
 def adatta_colore(img, vera):
@@ -385,28 +305,19 @@ def adatta_colore(img, vera):
     return (img * a + (my - a * mx)).clamp(0, 1)
 
 
-risultati = {"gsplat": [], "hugs": [], "gsplat, colore adattato": []}
+risultati = {"gsplat": [], "gsplat, colore adattato": []}
 os.makedirs("output/progetto/scena", exist_ok=True)
 with torch.no_grad():
     for i in val:
-        vera, fuori = foto[i].to(dev).float() / 255, ~persona[i].to(dev)
+        vera = foto[i].to(dev).float() / 255
         img = disegna(i, SH_MAX)[0].clamp(0, 1)
-        risultati["gsplat"].append(psnr_ssim(img, vera, fuori))
-        if CORREZIONE_COLORE:
-            img = adatta_colore(img, vera)
-            risultati["gsplat, colore adattato"].append(psnr_ssim(img, vera, fuori))
-        fila = [vera, img]
-        if g_hugs is not None:
-            c, a, _ = rasterization(g_hugs["xyz"], g_hugs["rotq"], g_hugs["scales"].abs(), g_hugs["opacity"][:, 0],
-                                    g_hugs["shs"], viste[i:i + 1], K[None], L, A, sh_degree=0, packed=True)
-            img_h = (c[0] + (1 - a[0]) * BIANCO).clamp(0, 1)
-            risultati["hugs"].append(psnr_ssim(img_h, vera, fuori))
-            fila = [vera, img_h, img]
+        risultati["gsplat"].append(psnr_ssim(img, vera))
+        img = adatta_colore(img, vera)
+        risultati["gsplat, colore adattato"].append(psnr_ssim(img, vera))
         if i in val[:2]:
-            imageio.imwrite(f"output/progetto/scena/{SEQ}_{i:05d}_vera_hugs_gsplat{VERSIONE}.png",
-                            (torch.cat(fila, 1) * 255).byte().cpu().numpy())
+            imageio.imwrite(f"output/progetto/scena/{SEQ}_{i:05d}_vera_gsplat{VERSIONE}.png",
+                            (torch.cat([vera, img], 1) * 255).byte().cpu().numpy())
 for k, v in risultati.items():
-    if v:
-        v = np.array(v)
-        print(f"scena {k}: PSNR {v[:, 0].mean():.2f}, SSIM {v[:, 1].mean():.3f} (fotogrammi {val}, persona esclusa)")
-print("immagini di confronto (vera | HUGS | gsplat) in output/progetto/scena/")
+    v = np.array(v)
+    print(f"scena {k}: PSNR {v[:, 0].mean():.2f}, SSIM {v[:, 1].mean():.3f} (immagini {val})")
+print("immagini di confronto (vera | gsplat) in output/progetto/scena/")

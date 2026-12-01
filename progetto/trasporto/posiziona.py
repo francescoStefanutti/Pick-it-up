@@ -1,10 +1,8 @@
 """
 posiziona.py - mette l'avatar della persona (video C) in piedi nella scena di stanza2, davanti all'oggetto da prendere.
-Fa per stanza2 quello che articolazioni.py fa per stanza: scrive lo scheletro SMPL nelle coordinate della scena, con
-gli stessi campi, cosi' ik.py, sequenza.py e veste.py lo leggono allo stesso modo.
+Scrive lo scheletro SMPL nelle coordinate della scena, che poi leggono sequenza.py e veste.py.
 
-In stanza persona e scena venivano dallo stesso video: posa e posizione erano quelle del fotogramma. In stanza2 l'avatar
-viene da un altro video (C), con un altro mondo; la scena (A) e' gia' in metri (riferimento di metro.py: origine
+L'avatar viene da un altro video (C), con un altro mondo; la scena (A) e' gia' in metri (riferimento di metro.py: origine
 nell'angolo AD del tavolo, x lungo il lato corto verso il fondo, y lungo il lato lungo verso sinistra, z in su, tavolo
 a z = 0, pavimento a quota_pavimento). SMPL e' in metri, quindi qui smpl_scale = 1 e lo spostamento e' in metri.
 

@@ -2,12 +2,12 @@
 riempi.py - riempie la zona sotto l'oggetto tolto con le gaussiane dello splat del tavolo vuoto (riempimento, gradino 3).
 
 Ingressi: la scena senza oggetto e la zona da riempire (rimuovi.py), lo splat del tavolo vuoto gia' nel sistema della
-scena (addestra_scena.py con SORGENTE = "tavolo_vuoto", telecamere da allinea_tavolo.py).
+scena: B denso (addestra_scena.py, stesso COLMAP di A, gia' in metri).
 Zona = impronta allargata dell'oggetto (scatola di localizza.py + margine di rimuovi.py), dallo strato del tavolo alla
 cima. Passi:
   1. anello di confronto attorno all'impronta (da ANELLO_DA_CM a ANELLO_A_CM fuori), gaussiane solide del piano:
      a. altezza: differenza tra le mediane delle altezze sul tavolo nei due splat -> si sposta il tavolo vuoto lungo
-        la normale (l'allineamento delle telecamere lascia qualche mm);
+        la normale (i due splat sono addestrati separatamente: il piano puo' differire di qualche mm);
      b. colore: rapporto, canale per canale, tra le mediane dei colori base nei due splat -> si correggono i colori
         delle gaussiane aggiunte (i due video hanno luce ed esposizione un po' diverse);
   2. dalla scena si tolgono le gaussiane del piano del tavolo nella zona, segnate da rimuovi.py (la macchia mai vista);
@@ -16,12 +16,10 @@ cima. Passi:
   4. immagine di controllo da due viste: scena con l'oggetto, senza oggetto, riempita.
 Uscita: export/<SEQ>_scena_riempita.npz, con gli stessi campi della scena.
 
-stanza2 (SEQ=stanza2): tavolo vuoto = splat di B denso (stesso COLMAP di A, gia' in metri: niente allinea_tavolo.py),
-scena con l'oggetto = A_denso, telecamere di controllo da COLMAP in metri.
+Scena con l'oggetto = A_denso, telecamere di controllo da COLMAP in metri.
 
 Uso (ambiente cv, dalla cartella ml-hugs), dopo rimuovi.py e lo splat del tavolo vuoto:
     python -m progetto.riempimento.riempi
-    SEQ=stanza2 python -m progetto.riempimento.riempi
 """
 import os
 
@@ -30,16 +28,15 @@ import numpy as np
 import torch
 
 from progetto.comune.colmap_metrico import camera_gsplat, viste_metriche
-from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, render
+from progetto.comune.render_gsplat import gaussians_from_npz, render
 
-SEQ = os.environ.get("SEQ", "stanza")
-METRICO = SEQ == "stanza2"   # scena in metri, riferimento di metro.py
+SEQ = "stanza2"
 ANELLO_DA_CM, ANELLO_A_CM = 3.0, 15.0   # anello di confronto: quanto fuori dall'impronta comincia e finisce
-                                        # (in stanza2 il piano spesso arriva a 8 cm, poi nuvole di B tra 21 e 30 cm)
+                                        # (il piano spesso arriva a 8 cm, poi nuvole di B tra 21 e 30 cm)
 STRATO_CM = 2.0                         # nell'anello si considerano solo le gaussiane entro 2 cm dal piano del tavolo verticalmente
-VISTE = ["A/00000.png", "A/01439.png"] if METRICO else [30, 120]
-SCENA_CON_OGGETTO = f"export/{SEQ}_scena_gsplat_A_denso.npz" if METRICO else f"export/{SEQ}_scena.npz"
-TAVOLO_VUOTO = f"export/{SEQ}_scena_gsplat_B_denso.npz" if METRICO else f"export/{SEQ}_scena_gsplat_tavolo_vuoto.npz"
+VISTE = ["A/00000.png", "A/01439.png"]
+SCENA_CON_OGGETTO = f"export/{SEQ}_scena_gsplat_A_denso.npz"
+TAVOLO_VUOTO = f"export/{SEQ}_scena_gsplat_B_denso.npz"
 C0 = 0.28209479177387814                # armonica sferica di grado 0: colore base = 0,5 + C0 * sh0
 BIANCO = torch.ones(3, device="cuda")
 
@@ -47,7 +44,7 @@ zona = np.load(f"export/{SEQ}_zona_da_riempire.npz")                            
 centro, assi, mezze = zona["centro_scatola"], zona["assi"], zona["mezze_dimensioni"]    # dati della scatola dell'oggetto
 n, p0, cm = zona["normale_tavolo"], zona["punto_tavolo"], float(zona["cm_per_unita"])   # dati del tavolo e la scala
 fondo, cima = float(zona["fondo"]), float(zona["cima"])                                 # i limiti verticali del volume misurati come altezza sul tavolo
-scena = dict(np.load(f"export/{SEQ}_scena_senza_oggetto.npz"))                          # scena stanza senza rotolo ( ma con la macchia da coprire)
+scena = dict(np.load(f"export/{SEQ}_scena_senza_oggetto.npz"))                          # scena senza l'oggetto (ma con la macchia da coprire)
 vuoto = dict(np.load(TAVOLO_VUOTO))                    # splat del tavolo vuoto
 # dict restituisce un oggetto speciale che legge i campi dal disco solo quando servono e non si può modificare
 
@@ -105,10 +102,7 @@ angoli = np.array([centro - ((centro - p0) @ n) * n + s0 * mezze[0] * assi[:, 0]
                    for s0, s1 in [(1, 1), (1, -1), (-1, -1), (-1, 1), (1, 1)]])
 fig, riquadri = plt.subplots(len(VISTE), 3, figsize=(15, 5 * len(VISTE)))
 for riga, vista in zip(riquadri, VISTE):
-    if METRICO:
-        cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == vista))
-    else:
-        cam = camera_from_npz(np.load(f"export/{SEQ}_fotogrammi/{vista:05d}.npz"))
+    cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == vista))
     V, K = cam["viewmat"].cpu().numpy(), cam["K"].cpu().numpy()
     q = angoli @ V[:3, :3].T + V[:3, 3]
     u, v = K[0, 0] * q[:, 0] / q[:, 2] + K[0, 2] - 0.5, K[1, 1] * q[:, 1] / q[:, 2] + K[1, 2] - 0.5

@@ -1,7 +1,7 @@
 """
 rimuovi.py - toglie l'oggetto dalla scena e segna la zona da riempire (rimozione, primo gradino).
 
-Ingressi: la scena (export/<SEQ>_scena.npz), la selezione (un vero/falso per ogni gaussiana della scena) e la
+Ingressi: la scena (export/<SEQ>_scena_gsplat_A_denso.npz, in metri), la selezione (un vero/falso per ogni gaussiana della scena) e la
 localizzazione (export/<SEQ>_localizzazione.npz: scatola orientata dell'oggetto, piano del tavolo, rumore del
 piano e scala in cm). Ogni gaussiana si descrive rispetto all'oggetto: coordinate nella scatola (lungo, corto, su)
 e altezza sul tavolo.
@@ -16,12 +16,10 @@ e altezza sul tavolo.
 Margine in cm (i percentili 2-98 di localizza.py tagliano un po' i bordi, il margine li copre) e strato del tavolo
 dal rumore del piano: nessun valore tarato su una scena precisa.
 
-stanza2 (SEQ=stanza2): scena A_denso (in metri) e telecamere di controllo da COLMAP in metri
-(progetto/comune/colmap_metrico.py); il resto e' uguale.
+Telecamere di controllo da COLMAP in metri (progetto/comune/colmap_metrico.py).
 
 Uso (ambiente cv, dalla cartella ml-hugs), dopo localizza.py:
     python -m progetto.rimozione.rimuovi
-    SEQ=stanza2 python -m progetto.rimozione.rimuovi
 """
 import os
 
@@ -30,19 +28,18 @@ import numpy as np
 import torch
 
 from progetto.comune.colmap_metrico import camera_gsplat, viste_metriche
-from progetto.comune.render_gsplat import camera_from_npz, gaussians_from_npz, render
+from progetto.comune.render_gsplat import gaussians_from_npz, render
 
-SEQ = os.environ.get("SEQ", "stanza")
-METRICO = SEQ == "stanza2"   # scena in metri, riferimento di metro.py
+SEQ = "stanza2"
 MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto
 N_SIGMA = 2.0              # spessore dello strato del tavolo: N_SIGMA volte il rumore del piano, sopra e sotto
 SOTTO_CM = 3.0             # la zona da riempire scende fin qui sotto la superficie: si sostituisce tutto lo spessore del piano
 MARGINE_NUCLEO_CM = 1.0    # oggetto da trasportare: margine sulla scatola dell'oggetto
 BASE_NUCLEO_CM = 1.5       # ... e altezza minima sopra il tavolo (sotto e' frangia del tavolo, non si trasporta)
-VISTE = ["A/00000.png", "A/01439.png"] if METRICO else [30, 120]   # telecamere di controllo (stanza: fotogrammi esportati)
+VISTE = ["A/00000.png", "A/01439.png"]   # telecamere di controllo (foto di A)
 BIANCO = torch.ones(3, device="cuda") # lo sfondo del rendering
 
-scena = np.load(f"export/{SEQ}_scena_gsplat_A_denso.npz" if METRICO else f"export/{SEQ}_scena.npz")
+scena = np.load(f"export/{SEQ}_scena_gsplat_A_denso.npz")
 scelti = np.load(f"export/{SEQ}_selezione.npy")               # maschera: oggi la selezione provvisoria, poi quella del voto
 loc = np.load(f"export/{SEQ}_localizzazione.npz")             # dati in uscita da localizzazione, ci dice dimensioni ecc di oggetto e tavolo
 centro, assi, dimensioni = loc["centro_scatola"], loc["assi"], loc["dimensioni"]
@@ -69,7 +66,7 @@ print(f"margine {MARGINE_CM:.1f} cm, strato del tavolo +/- {spessore * cm_per_un
       f"a. selezionate tolte: {a.sum()}\nb. non selezionate tolte (nella scatola allargata): {b.sum()}\n"
       f"c. gaussiane del tavolo nella zona da riempire: {c.sum()}\nrestano {resta.sum()} gaussiane su {len(xyz)}")
 
-# scena senza oggetto con gli stessi campi di <SEQ>_scena.npz (la legge render_gsplat), e la zona da riempire
+# scena senza oggetto con gli stessi campi della scena A_denso (la legge render_gsplat), e la zona da riempire
 np.savez(f"export/{SEQ}_scena_senza_oggetto.npz",
          **{k: scena[k][resta] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
 np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,   # È tutto quello che servirà a riempi.py
@@ -94,10 +91,7 @@ angoli = np.array([sul_tavolo + s0 * mezze[0] * assi[:, 0] + s1 * mezze[1] * ass
                    for s0, s1 in [(1, 1), (1, -1), (-1, -1), (-1, 1), (1, 1)]])   # rettangolo chiuso
 fig, riquadri = plt.subplots(2, 2, figsize=(12, 9))
 for riga, vista in zip(riquadri, VISTE):
-    if METRICO:
-        cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == vista))
-    else:
-        cam = camera_from_npz(np.load(f"export/{SEQ}_fotogrammi/{vista:05d}.npz"))
+    cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == vista))
     V, K = cam["viewmat"].cpu().numpy(), cam["K"].cpu().numpy()
     p = angoli @ V[:3, :3].T + V[:3, 3]                                      # mondo -> telecamera
     u = K[0, 0] * p[:, 0] / p[:, 2] + K[0, 2] - 0.5                          # telecamera -> pixel (-0.5: da gsplat
