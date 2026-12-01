@@ -1,4 +1,4 @@
-# Stato del progetto (26 novembre 2026)
+# Stato del progetto (1 dicembre 2026)
 
 Documento per **Ludovica e per il suo Claude**: cosa è stato fatto, come gira la catena, cosa manca e dove prendere i
 dati. Per i dettagli: `CLAUDE.md` (contesto completo, scritto per il computer di Francesco: WSL, CUDA 11.7, percorsi
@@ -27,12 +27,13 @@ selezione provvisoria dell'oggetto: manca la **selezione 3D vera** (la parte di 
 
 ## Come prendere il codice
 
-Tutto il lavoro recente è sul branch **`rimozione`** (non ancora unito in `progetto`):
+Tutto il lavoro recente è sul branch **`pulizia`** (da `rimozione`, con il codice ripulito; non ancora unito in
+`progetto`):
 
 ```
 git fetch origin
-git checkout rimozione                 # per leggere/provare la catena
-git checkout ludovica-selezione        # per lavorare; per avere gli script nuovi: git merge origin/rimozione
+git checkout pulizia                   # per leggere/provare la catena
+git checkout ludovica-selezione        # per lavorare; per avere gli script nuovi: git merge origin/pulizia
 ```
 
 ## La sequenza finale: `stanza2`
@@ -70,9 +71,10 @@ Ambienti: `cv` (Python 3.10, torch 2.4.1 + CUDA 12.4, gsplat 1.5.3), `hugs` (Pyt
 | 11 | `trasporto.veste` | hugs | gaussiane dell'avatar HUGS per ogni posa | `export/stanza2_sequenza_f000/` |
 | 12 | `trasporto.video` | cv | video: scena originale fino al sollevamento, poi scena riempita + oggetto trasportato (μ → Rμ + t, Σ → RΣRᵀ, armoniche ruotate) | `output/progetto/trasporto/animazione_stanza2_*.mp4` |
 
-Dal passo 6 in poi si lancia con `SEQ=stanza2`, per esempio `SEQ=stanza2 python -m progetto.rimozione.rimuovi`
-(i rami per la vecchia sequenza `stanza` verranno tolti quando stanza2 è stabile: il codice finale deve avere un
-solo percorso).
+Il codice ha **un solo percorso, per stanza2** (1 dicembre): i rami e gli script della vecchia sequenza `stanza` e
+di `lab` sono stati tolti (si recuperano dall'etichetta git `prima-pulizia`). Ogni script si lancia senza variabili
+d'ambiente, per esempio `python -m progetto.rimozione.rimuovi`. Restano per ora `progetto/persona/` e
+`progetto/neuman/`: servono se rifacciamo l'avatar dal video C.
 
 Funzioni comuni (`progetto/comune/`): `render_gsplat.py` (`load_npz`, `gaussians_from_npz`, `render` → colore,
 profondità attesa, alpha), `colmap_metrico.py` (`viste_metriche("A/")` → lista di (nome, K, R, t),
@@ -121,11 +123,8 @@ può; il codice si scrive lì e si prova qui o sulla VM.
 
 ## Cosa resta (in ordine)
 
-1. Rilanciare `riempi.py` con B denso (le correzioni fatte per il B vecchio sono state tolte) e controllare la base
-   della borraccia nel video.
-2. **Selezione 3D vera** su stanza2 (Ludovica) → sostituisce `stanza2_selezione.npy`, poi si rilancia dal passo 6.
-3. Valutazione (IoU, cm, PSNR/SSIM/LPIPS del tavolo).
-4. Pulizia: togliere gli script e i rami che servivano solo a `stanza`/`lab`; un solo percorso per stanza2.
-5. Facoltativi: punto di passaggio sopra il tavolo nell'avvicinamento della mano (ora la mano striscia sul tavolo),
+1. **Selezione 3D vera** su stanza2 (Ludovica) → sostituisce `stanza2_selezione.npy`, poi si rilancia dal passo 6.
+2. Valutazione (IoU, cm, PSNR/SSIM/LPIPS del tavolo).
+3. Facoltativi: punto di passaggio sopra il tavolo nell'avvicinamento della mano (ora la mano striscia sul tavolo),
    un avatar nostro migliore di citron, eventuale applicazione con il clic.
-6. PR di `rimozione` (e del lavoro di Ludovica) verso `progetto`. Consegna: 16 dicembre.
+4. PR di `pulizia` (e del lavoro di Ludovica) verso `progetto`. Consegna: 16 dicembre.

@@ -699,3 +699,16 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
   45.318 gaussiane su 62.661 (il lato davanti).
 - File toccati: `progetto/dati/pacchetto_stanza2.py`, `progetto/dati/LEGGIMI_stanza2.md`, `progetto/STATO.md`, NOTE.md.
 - Prossimo passo: passarle lo zip (Drive); il voto pesato va provato qui o sulla VM.
+
+## 2026-12-01 · Pulizia del codice: solo stanza2
+- Cosa: branch `pulizia` (da `rimozione`, etichetta `prima-pulizia` sullo stato di prima). Tolti `selezione_scatola.py`,
+  `confronta_metro.py`, `selezione_provvisoria/`, `allinea_tavolo.py`, `articolazioni.py`, `ik.py` (lo fa gia'
+  `sequenza.py`), `prepara_pacchetto.py` e il suo LEGGIMI; in localizza, rimuovi, riempi, sequenza, veste, video
+  via `SEQ` dall'ambiente e rami `METRICO`; `addestra_scena.py` solo con la sorgente COLMAP (stesse variabili per la VM).
+- Perché: un solo percorso, piu' facile da leggere e spiegare all'esame.
+- Controllo: catena rilanciata da localizza a video; localizzazione, oggetto, zona, scena senza oggetto e sequenza
+  identiche bit per bit a prima. `riempi.py` rilanciato con B denso (senza correzioni): macchia coperta, 152 gaussiane
+  aggiunte, tavolo spostato di -3,5 mm. `addestra_scena.py` solo compilato, non riaddestrato.
+- Non toccati: `persona/`, `neuman/`, `esportazione/` (avatar dal video C), `progetto/vm/`, il codice di HUGS, i
+  commenti di Francesco (salvati prima in un commit a parte).
+- Prossimo passo: selezione di Ludovica, valutazione, PR di `pulizia` verso `progetto`.

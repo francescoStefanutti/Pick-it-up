@@ -230,7 +230,14 @@ riempimento fino al gradino 3, animazione). La VM `neuman-t4` è stata cancellat
 
 **Avatar di stanza2 (25 novembre): per ora citron degli autori** (`output/pretrained_models/citron`), finche' non ne
 abbiamo uno nostro migliore: i nostri su C (passo 10.000, triplane 512) hanno viso impastato, citron nella stessa scena
-e' nitido. Catena di stanza2: posiziona → localizza → rimuovi → riempi → sequenza → veste → video (`SEQ=stanza2`).
+e' nitido. Catena di stanza2: posiziona → localizza → rimuovi → riempi → sequenza → veste → video.
+
+**Codice pulito (1 dicembre, branch `pulizia`):** un solo percorso per stanza2, senza `SEQ` dall'ambiente ne' rami
+`METRICO`; tolti gli script solo di `stanza`/`lab` (selezione a scatola, rotolo, `allinea_tavolo.py`,
+`articolazioni.py`, `ik.py`, pacchetto di lab) e le sorgenti `neuman`/`tavolo_vuoto` di `addestra_scena.py`. Lo stato
+di prima e' l'etichetta git `prima-pulizia`. Restano `persona/`, `neuman/` ed `esportazione/` (servono per un avatar
+nostro dal video C; `export_gaussians` lo usa `progetto/vm/addestra_hugs.sh`). I commenti di Francesco negli script
+non si cambiano, salvo quelli sulla vecchia pipeline.
 
 In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
 (La localizzazione, `progetto/localizzazione/COMPITO.md`, è fatta sul branch `localizzazione`, non ancora unita.)
