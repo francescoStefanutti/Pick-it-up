@@ -1,7 +1,7 @@
 """
 selezione_metro.py - selezione provvisoria di un oggetto di stanza2 dalle misure col metro, finche' non arriva la
-selezione 3D vera (Ludovica). Fa per stanza2 quello che selezione_scatola.py fa per stanza, senza clic: la scena e'
-gia' in metri e il centro della base di ogni oggetto e' misurato (export/stanza2_riferimento.npz, da metro.py).
+selezione 3D vera (Ludovica). Non servono clic: la scena e' gia' in metri e il centro della base di ogni oggetto
+e' misurato (export/stanza2_riferimento.npz, da metro.py).
 
 Si scelgono le gaussiane della scena il cui centro sta in un cilindro verticale attorno all'oggetto: raggio = meta'
 del lato piu' lungo della base + MARGINE, da z = -MARGINE (tavolo a z = 0) all'altezza misurata + MARGINE. Il

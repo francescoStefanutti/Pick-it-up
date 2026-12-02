@@ -243,7 +243,6 @@ lab. Alcuni vecchi script in `progetto/vm/` (stanza, "piu'") non girano piu': si
 non si cambiano, salvo quelli sulla vecchia pipeline.
 
 In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
-(La localizzazione, `progetto/localizzazione/COMPITO.md`, è fatta sul branch `localizzazione`, non ancora unita.)
 
 ## Fuori programma, per ora
 
