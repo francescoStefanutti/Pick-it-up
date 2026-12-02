@@ -90,7 +90,7 @@ package), quindi `python -m progetto.<cartella>.<script>` e gli import tra carte
 | `riprese/` | dai video A e B alle immagini per COLMAP e gsplat |
 | `colmap/` | COLMAP congiunto di A e B (ambiente colmap) e COLMAP denso |
 | `riferimento/` | riferimento in metri: angoli del tavolo triangolati e portati sulle misure col metro (z in su) |
-| `scena/` | addestramento gsplat della scena (A) e del tavolo vuoto (B), pulizia e confronto delle scene |
+| `scena/` | addestramento gsplat della scena (A) e del tavolo vuoto (B) |
 | `localizzazione/` | selezione provvisoria dal metro e localizzazione con la PCA: centro, dimensioni, assi, punto di presa |
 | `selezione/` | selezione 3D dalle maschere di SAM 2: voto semplice, con visibilita', pesato (Ludovica) |
 | `rimozione/` | rimozione dell'oggetto e zona da riempire |

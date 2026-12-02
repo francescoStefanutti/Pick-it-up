@@ -1,6 +1,6 @@
 """
 controlla_addestramento.py - l'avatar HUGS sui fotogrammi di ADDESTRAMENTO, per capire se un brutto risultato in
-validazione viene dalle pose o dalla catena. Vale per la persona di stanza2 e per i modelli vecchi (stanza).
+validazione viene dalle pose o dalla catena. Vale per i nostri avatar del video C e per quelli degli autori (citron).
 
 Modello: CKPT (default CARTELLA/ckpt/human_<PASSO>.pth); pose ottimizzate da HUGS in CARTELLA/ckpt/pose_<PASSO>.pth
 (la nostra correzione 8), se ci sono. Configurazione da CARTELLA/config_train.yaml, sempre in modalita' human.
@@ -17,7 +17,7 @@ ottimizzata sul fotogramma | avatar con la posa di NeuMan. Uscite in USCITA (def
 
 Uso (ambiente hugs, dalla cartella ml-hugs):
     CARTELLA=output/human/neuman/persona/... PASSO=012500 python -m progetto.persona.controlla_addestramento
-    CARTELLA=output/pretrained_models/stanza_transl CKPT=output/pretrained_models/stanza_transl/human_final.pth \
+    CARTELLA=output/pretrained_models/citron CKPT=output/pretrained_models/citron/human_final.pth \
         FOTOGRAMMI=... python -m progetto.persona.controlla_addestramento
 """
 import os
