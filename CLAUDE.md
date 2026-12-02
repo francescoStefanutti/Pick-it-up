@@ -67,7 +67,8 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 - Il nostro codice è il pacchetto Python **`progetto/`**, una sottocartella per fase: `comune/` (funzioni condivise),
   `esportazione/` (ambiente `hugs`), `dati/`, `selezione/`, `localizzazione/`, `rimozione/`, `valutazione/`,
   `trasporto/` (IK del braccio e trasporto dell'oggetto, ambiente `hugs`), più `neuman/` (Dockerfile del preprocessing).
-  Le cartelle hanno un `__init__.py` che dice a cosa serve, tranne `trasporto/`: con `python -m` funziona lo stesso.
+  Niente `__init__.py` (tolti il 2 dicembre, tranne `selezione/` di Ludovica): con `python -m` funziona lo stesso
+  (namespace package); a cosa serve ogni cartella e' scritto in `progetto/STATO.md`.
   Il codice di HUGS (`hugs/`, `scripts/`, ...) resta com'è.
 - Tutto si lancia **dalla cartella principale con `python -m`** (es. `python -m progetto.dati.prepara_pacchetto`);
   import tra cartelle: `from progetto.comune.render_gsplat import render`. Gli script di Ludovica per ora no (vedi sotto).

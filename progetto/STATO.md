@@ -80,6 +80,27 @@ Funzioni comuni (`progetto/comune/`): `render_gsplat.py` (`load_npz`, `gaussians
 profondità attesa, alpha), `colmap_metrico.py` (`viste_metriche("A/")` → lista di (nome, K, R, t),
 `camera_gsplat(K, R, t)`, `proietta`), `armoniche.py` (rotazione delle armoniche sferiche).
 
+### Le cartelle del codice (`progetto/`)
+
+Niente `__init__.py` (tranne in `selezione/`): da Python 3.3 una cartella senza si importa lo stesso (namespace
+package), quindi `python -m progetto.<cartella>.<script>` e gli import tra cartelle funzionano uguale.
+
+| Cartella | Cosa contiene |
+|---|---|
+| `riprese/` | dai video A e B alle immagini per COLMAP e gsplat |
+| `colmap/` | COLMAP congiunto di A e B (ambiente colmap) e COLMAP denso |
+| `riferimento/` | riferimento in metri: angoli del tavolo triangolati e portati sulle misure col metro (z in su) |
+| `scena/` | addestramento gsplat della scena (A) e del tavolo vuoto (B), pulizia e confronto delle scene |
+| `localizzazione/` | selezione provvisoria dal metro e localizzazione con la PCA: centro, dimensioni, assi, punto di presa |
+| `selezione/` | selezione 3D dalle maschere di SAM 2: voto semplice, con visibilita', pesato (Ludovica) |
+| `rimozione/` | rimozione dell'oggetto e zona da riempire |
+| `riempimento/` | riempimento della zona con le gaussiane del tavolo vuoto (B) |
+| `trasporto/` | avatar nella scena, pose con l'IK del braccio, gaussiane dell'avatar, video con l'oggetto trasportato |
+| `comune/` | funzioni condivise: lettura dei .npz, telecamere in metri, rendering con gsplat, rotazione delle armoniche |
+| `dati/` | pacchetto di dati per la selezione 3D (profondita', immagini, LEGGIMI) |
+| `persona/`, `neuman/`, `esportazione/` | avatar dal video C: fotogrammi, pose, controlli, NeuMan, esportazione da HUGS |
+| `vm/` | script per la VM Google Cloud (non modificare) |
+
 ### Risultati di adesso
 
 - Scena A_denso: 6.597.730 gaussiane; B denso: 3.997.199 gaussiane, PSNR 22,9 / SSIM 0,915 (29,8 / 0,930 col colore
