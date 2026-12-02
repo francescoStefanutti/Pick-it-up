@@ -98,7 +98,8 @@ package), quindi `python -m progetto.<cartella>.<script>` e gli import tra carte
 | `trasporto/` | avatar nella scena, pose con l'IK del braccio, gaussiane dell'avatar, video con l'oggetto trasportato |
 | `comune/` | funzioni condivise: lettura dei .npz, telecamere in metri, rendering con gsplat, rotazione delle armoniche |
 | `dati/` | pacchetto di dati per la selezione 3D (profondita', immagini, LEGGIMI) |
-| `persona/`, `neuman/`, `esportazione/` | avatar dal video C: fotogrammi, pose, controlli, NeuMan, esportazione da HUGS |
+| `esportazione/` | `export_utils.py`: gaussiane dell'avatar HUGS in una posa, nel formato dei .npz (le usa `veste.py`) |
+| `persona/`, `neuman/` | avatar dal video C: fotogrammi, pose, controlli, NeuMan |
 | `vm/` | script per la VM Google Cloud (non modificare) |
 
 ### Risultati di adesso

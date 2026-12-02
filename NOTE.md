@@ -712,3 +712,13 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Non toccati: `persona/`, `neuman/`, `esportazione/` (avatar dal video C), `progetto/vm/`, il codice di HUGS, i
   commenti di Francesco (salvati prima in un commit a parte).
 - Prossimo passo: selezione di Ludovica, valutazione, PR di `pulizia` verso `progetto`.
+
+## 2026-12-02 · Pulizia: comune/ ed esportazione/
+- Cosa: tolti i file `__init__.py` (tranne `selezione/`; descrizioni delle cartelle in STATO.md); `render_gsplat.py`
+  in italiano e solo con gaussians_from_npz, covariances, render, camera_from_npz; tolto `export_gaussians.py`;
+  `export_utils.py` ridotto a `_human` e `_put_gaussians`, in italiano.
+- Perche': solo il codice che usa la catena di stanza2.
+- Controllo: render identico bit per bit al vecchio (grado 0 e 3); pose di veste.py identiche bit per bit.
+- Problemi: alcuni vecchi script in `progetto/vm/` (addestra_hugs.sh, piu/, controlli/) usano le funzioni tolte e
+  non girano piu' (non modificati; recuperabili dall'etichetta `prima-pulizia`).
+- Prossimo passo: le altre cartelle (localizzazione, riferimento, riprese, scena, persona).

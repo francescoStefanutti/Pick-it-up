@@ -236,8 +236,10 @@ e' nitido. Catena di stanza2: posiziona → localizza → rimuovi → riempi →
 **Codice pulito (1 dicembre, branch `pulizia`):** un solo percorso per stanza2, senza `SEQ` dall'ambiente ne' rami
 `METRICO`; tolti gli script solo di `stanza`/`lab` (selezione a scatola, rotolo, `allinea_tavolo.py`,
 `articolazioni.py`, `ik.py`, pacchetto di lab) e le sorgenti `neuman`/`tavolo_vuoto` di `addestra_scena.py`. Lo stato
-di prima e' l'etichetta git `prima-pulizia`. Restano `persona/`, `neuman/` ed `esportazione/` (servono per un avatar
-nostro dal video C; `export_gaussians` lo usa `progetto/vm/addestra_hugs.sh`). I commenti di Francesco negli script
+di prima e' l'etichetta git `prima-pulizia`. Restano `persona/` e `neuman/` (servono per un avatar nostro dal video C).
+Il 2 dicembre: tolto anche `export_gaussians.py` (export di lab/stanza da HUGS) ed `export_utils.py` ridotto a
+`_human` e `_put_gaussians` (le usa `veste.py`), in italiano; `render_gsplat.py` in italiano e senza il controllo su
+lab. Alcuni vecchi script in `progetto/vm/` (stanza, "piu'") non girano piu': si recuperano da `prima-pulizia`. I commenti di Francesco negli script
 non si cambiano, salvo quelli sulla vecchia pipeline.
 
 In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
