@@ -69,3 +69,15 @@ for i in range(len(valutazione)):
     print(len(iou), np.mean(iou), np.min(iou))
     print(len(iou), np.mean(iou), np.min(iou))
     print(len(iou_pesato), np.mean(iou_pesato), np.min(iou_pesato))
+
+#ora dobbiamo vedere com'è la valutazione contro le effettive misure
+#della scena
+
+sel = points[scelti]
+centro = np.median(sel[:, :2], axis=0)
+vero_centro = np.array([0.21, 0.645])
+errore_cm = np.linalg.norm(centro - vero_centro) * 100
+print(centro, errore_cm)
+alto = np.percentile(sel[:, 2], 99) - np.percentile(sel[:, 2], 1)
+largo = np.percentile(sel[:, 0], 99) - np.percentile(sel[:, 0], 1)
+print(alto * 100, largo * 100)
