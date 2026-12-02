@@ -33,7 +33,7 @@ progetto/                 our code: a Python package (folder names and comments 
   localizzazione/         localization with PCA
   rimozione/              object removal and table filling
   valutazione/            evaluation metrics
-  avatar/                 arm IK and object transport
+  trasporto/              arm IK and object transport
 hugs/ scripts/ cfg_files/ submodules/ main.py
                           HUGS by Apple, unchanged except for small fixes listed in CLAUDE.md
 NOTE.md                   development log, one entry per task (Italian)
