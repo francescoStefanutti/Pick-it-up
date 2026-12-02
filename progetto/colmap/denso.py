@@ -1,6 +1,6 @@
 """
 denso.py - COLMAP denso (patch match stereo, sulla GPU) per le immagini di una cartella di stanza2: mappe di
-profondita' per inizializzare le gaussiane, come in stanza (addestra_scena.py, profondita' dense).
+profondita' per la variante _denso di addestra_scena.py (punti iniziali, perdita sulla profondita').
 
 Spazio di lavoro data/<SEQ>/colmap/denso: immagini raddrizzate e modello in metri (collegamenti), quindi le
 profondita' escono gia' in metri. Passi:
