@@ -737,3 +737,16 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Problemi e soluzioni: primo clic sul muro → voto vuoto e crash di posiziona: conferma della maschera e controllo
   nello script. Oltre ~40° di rotazione compare una macchia sul pavimento: arco di 35°.
 - Prossimo passo: scatto della mano al contatto; valutazione dei tre voti con gli script di Ludovica.
+
+## 2026-12-03 · Valutazione dei tre voti sulla borraccia
+- Cosa: `valutazione.py` e `selezione_pesata.py` di Ludovica adattati al PC (`python -m`, `PACCHETTO`, pesi e
+  selezioni in `export/`); centro e dimensioni vere lette da `export/stanza2_riferimento.npz` per nome dell'oggetto;
+  stampe ripetute tolte, riepilogo dopo il ciclo. Tre voti rilanciati con le stesse maschere (`maschere/borraccia`).
+- Risultati (20 viste tenute da parte, IoU punti / IoU pesato / errore del centro):
+  voto 0,951 / 0,906 / 1,3 cm; visibilita' 0,954 / 0,910 / 1,3 cm; pesato 0,665 / 0,907 / 1,3 cm;
+  cilindro del metro 0,869 / 0,766 / 1,2 cm. Altezza 26,4 / 26,3 / 28,0 / 28,8 cm (metro 26,4).
+- Perché: i file in export/ mescolavano borraccia e scatola; serve un confronto sullo stesso oggetto.
+- Problemi: la verita' e' SAM sulle viste tenute da parte, non maschere a mano; l'IoU sui punti penalizza il pesato
+  (scarta gaussiane quasi trasparenti), per questo c'e' anche l'IoU pesato.
+- File toccati: `progetto/selezione/valutazione.py`, `progetto/selezione/selezione_pesata.py`, NOTE.md.
+- Prossimo passo: stessa valutazione su scatola e flacone; scatto della mano al contatto.
