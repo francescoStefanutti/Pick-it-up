@@ -5,13 +5,19 @@ sequenza.py - le pose dello scheletro per l'animazione: avvicinamento, pausa al 
 1. posa di presa con la cinematica inversa (IK): si cercano le rotazioni di braccio destro e spina che portano
    la mano sul punto di presa, correggendole un po' alla volta con Adam; la perdita e' la distanza mano-bersaglio
    (in metri) piu' una penalita' per quanto la posa si allontana da quella iniziale, cosi' resta naturale;
-2. avvicinamento: da posa iniziale a posa di presa. Ogni articolazione ruota con lo slerp (interpolazione delle
-   rotazioni, non dei numeri asse-angolo) e il tempo e' "addolcito" (parte e arriva piano: 3s^2 - 2s^3);
+2. avvicinamento: da posa iniziale a posa di presa, con il tempo "addolcito" (parte e arriva piano: 3s^2 - 2s^3).
+   Ogni posa e' un'IK verso un bersaglio che va dalla mano iniziale al punto di presa lungo un arco che sale di
+   ALZATA_CM a meta' strada, (1 - s) inizio + s presa + ALZATA sin(pi s) su; la posa di riferimento e' lo slerp
+   (interpolazione delle rotazioni) tra posa iniziale e posa di presa. Con il solo slerp (fino al 2 dicembre) la
+   mano passava bassa sopra il tavolo e le dita lo attraversavano fino a 9 cm;
 3. pausa: la mano resta ferma sul bersaglio. `contatto` = indice della prima posa a contatto (t0 del trasporto);
 4. sollevamento: il bersaglio sale lungo la normale del tavolo; a ogni posa l'IK riparte dalla precedente e
    regolarizza verso la posa di presa, e tiene ferma la mano: termine LAMBDA_MANO ||R_mano - R_mano(contatto)||^2
    (Frobenius). Senza, il polso ruotava di ~33 gradi e l'oggetto con lui, mostrandolo da angoli mai ripresi (fondo,
    lati di sbieco), dove le gaussiane non sono vincolate da nessuna foto e l'oggetto sembra storcersi.
+Tavolo (dal 2 dicembre): in ogni IK una penalita' LAMBDA_TAVOLO * somma max(0, MARGINE_TAVOLO - h)^2 sui vertici
+SMPL di avambraccio, polso e mano destri che stanno sopra il rettangolo del tavolo (h = altezza sul piano). Cosi'
+al contatto l'IK gira il polso invece di infilare le dita nel tavolo (prima: 2,3 cm sotto con la scatola).
 Durate in secondi: il numero di pose viene da FPS. Salva anche articolazioni e rotazione della mano di ogni posa
 (serviranno al trasporto dell'oggetto).
 
@@ -36,12 +42,19 @@ ARTICOLAZIONI = BRACCIO + SCHIENA        # le articolazioni che l'IK puo' ruotar
 LAMBDA_BRACCIO, LAMBDA_SCHIENA = 1e-3, 1e-2   # quanto "costa" allontanarsi dalla posa di riferimento (m^2 per rad^2): ruotare di 1 rad costa come avere la mano a ~3 cm (braccio) o ~10 cm (schiena) dal bersaglio, quindi il corpo usa prima il braccio e si china solo se non basta
 PORTATA = 0.9                            # bersaglio comodo entro il 90% della lunghezza del braccio
 PASSI_PRESA, PASSI_SOLLEVAMENTO, PASSO_ADAM = 500, 100, 0.02   # correzioni di Adam per la posa di presa e per ogni posa del sollevamento, e quanto grande ognuna
+PASSO_ADAM_SOLLEVAMENTO = 0.005          # nel sollevamento si parte da una posa gia' quasi giusta: Adam nelle prime correzioni
+                                         # muove ogni rotazione di circa lr, e con 0,02 (e la penalita' del tavolo) la mano
+                                         # scattava di 3-5 cm tra la pausa e il sollevamento
 FPS = 15                                 # pose al secondo (15 per le prove, 25 nel video finale)
 DURATA_AVVICINAMENTO, PAUSA, DURATA_SOLLEVAMENTO = 2.0, 0.5, 1.5    # secondi
 SOLLEVAMENTO_CM = 20.0                   # di quanto sale la mano con l'oggetto
 MEZZA_MANO_CM = 2.0                      # l'IK porta li' l'articolazione della mano: il bersaglio sta fuori dall'oggetto
 LAMBDA_MANO = float(os.environ.get("LAMBDA_MANO", 0.1))   # sollevamento: peso della rotazione della mano (||dR||^2 ~ 2 theta^2: 5 gradi costano come la mano a ~4 cm)
 SPALLA, GOMITO, MANO = 17, 19, 23        # numeri delle articolazioni usate per nome piu' avanti
+LAMBDA_TAVOLO = 10.0                     # peso della penalita' del tavolo (m^-2): 1 cm sotto costa come la mano a ~3 cm dal bersaglio
+MARGINE_TAVOLO_CM = 0.5                  # la mano deve restare almeno cosi' sopra il piano
+ALZATA_CM = 15.0                         # di quanto sale l'arco dell'avvicinamento a meta' strada
+PASSI_AVVICINAMENTO = 100                # correzioni di Adam per ogni posa dell'avvicinamento
 
 scheletro = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")    # lo scheletro dell'avatar nella scena, da posiziona.py
 loc = np.load(f"export/{SEQ}_localizzazione.npz")                  # punto di presa, tavolo e scala, da localizza.py
@@ -54,6 +67,27 @@ orientamento = torch.from_numpy(scheletro["orientamento"]).float()[None]
 posa0 = torch.from_numpy(scheletro["posa"]).float().view(23, 3)    # la posa iniziale, una riga per articolazione: riga j-1 = articolazione j
 righe = torch.tensor([j - 1 for j in ARTICOLAZIONI])               # righe delle articolazioni che si muovono
 lam = torch.tensor([LAMBDA_SCHIENA if j in SCHIENA else LAMBDA_BRACCIO for j in ARTICOLAZIONI])[:, None]   # il lambda di ogni articolazione
+# vertici di avambraccio, polso e mano destri: quelli che seguono per piu' di meta' le articolazioni 19, 21, 23
+VERTICI_MANO = torch.from_numpy(np.where(smpl.lbs_weights[:, [GOMITO, 21, MANO]].sum(1).numpy() > 0.5)[0])
+rif = np.load(f"export/{SEQ}_riferimento.npz")                    # il tavolo nel riferimento del metro: x in [0, lato corto],
+LATI_TAVOLO = float(rif["lato_corto"]), float(rif["lato_lungo"])  # y in [0, lato lungo]
+su_t, p_tavolo_t = torch.from_numpy(su).float(), torch.from_numpy(p_tavolo).float()
+
+
+def sotto_il_tavolo(V):
+    """Penalita' del tavolo (in m^2): per ogni vertice di VERTICI_MANO che sta sopra il rettangolo del tavolo,
+    quanto scende sotto MARGINE_TAVOLO_CM dal piano, al quadrato. V sono i vertici del corpo nella scena."""
+    v = V[VERTICI_MANO]
+    h = (v - p_tavolo_t) @ su_t / scala                                       # altezza sul piano, in metri
+    sopra = (v[:, 0] > 0) & (v[:, 0] < LATI_TAVOLO[0]) & (v[:, 1] > 0) & (v[:, 1] < LATI_TAVOLO[1])
+    return (torch.relu(MARGINE_TAVOLO_CM / 100 - h)[sopra] ** 2).sum()
+
+
+def altezza_minima_mano(V):
+    """Il punto piu' basso (cm sul piano) di avambraccio, polso e mano sopra il rettangolo del tavolo (inf se nessuno)."""
+    v = V[VERTICI_MANO].detach().numpy()
+    sopra = (v[:, 0] > 0) & (v[:, 0] < LATI_TAVOLO[0]) & (v[:, 1] > 0) & (v[:, 1] < LATI_TAVOLO[1])
+    return ((v[sopra] - p_tavolo) @ su * 100 / scala).min() if sopra.any() else np.inf
 
 
 # Cinematica diretta: data una posa, dove stanno le articolazioni nella scena. Si usa la stessa formula di HUGS
@@ -61,9 +95,11 @@ lam = torch.tensor([LAMBDA_SCHIENA if j in SCHIENA else LAMBDA_BRACCIO for j in 
 # messe in posa da HUGS. Restituisce anche le trasformazioni rigide A di ogni articolazione: la rotazione della
 # mano serve al trasporto dell'oggetto. Resta tutto in PyTorch (niente .detach()), cosi' l'IK puo' calcolare il gradiente.
 def scheletro_nella_scena(posa, spostamento):
-    """Articolazioni (24 x 3) e trasformazioni rigide (24 x 4 x 4) nella posa, come HUGS: scala * SMPL + spostamento."""
+    """Articolazioni (24 x 3), trasformazioni rigide (24 x 4 x 4) e vertici (6890 x 3) nella posa, come HUGS:
+    scala * SMPL + spostamento."""
     uscita = smpl(betas=forma, body_pose=posa.reshape(1, 69), global_orient=orientamento) # il modello SMPL calcola il corpo nella posa data, in metri, con il bacino nell'origine
-    return uscita.joints[0, :24] * scala + torch.from_numpy(spostamento).float(), uscita.A[0] # restituisce: le 24 articolazioni, una matrice 4 × 4: la trasformazione rigida (rotazione + traslazione) che porta quella parte del corpo dalla posa a riposo alla posa attuale.
+    t = torch.from_numpy(spostamento).float()
+    return uscita.joints[0, :24] * scala + t, uscita.A[0], uscita.vertices[0] * scala + t # restituisce: le 24 articolazioni, una matrice 4 × 4: la trasformazione rigida (rotazione + traslazione) che porta quella parte del corpo dalla posa a riposo alla posa attuale.
 
 
 # Cinematica inversa (IK): si cercano le rotazioni delle ARTICOLAZIONI che portano la mano sul bersaglio. Non c'e'
@@ -71,16 +107,17 @@ def scheletro_nella_scena(posa, spostamento):
 # la perdita (distanza^2 mano-bersaglio + lambda x distanza^2 dalla posa di riferimento) e il suo gradiente, e Adam
 # corregge un po' le rotazioni. E' una funzione perche' serve molte volte (posa di presa e ogni posa del sollevamento):
 # `partenza` e' la posa da cui Adam comincia, `riferimento` quella da cui la posa non deve allontanarsi troppo.
-def ik(bersaglio, partenza, riferimento, spostamento, passi, rotazione_mano=None):
+def ik(bersaglio, partenza, riferimento, spostamento, passi, rotazione_mano=None, passo=PASSO_ADAM):
     """Rotazioni di ARTICOLAZIONI che portano la mano sul bersaglio: Adam parte da `partenza` e la perdita
     tiene la posa vicina a `riferimento`; se c'e' rotazione_mano (3 x 3), anche l'orientamento della mano resta
     vicino a quello. Restituisce la posa completa (23 x 3)."""
     theta = partenza[righe].clone().requires_grad_(True)            # le incognite: PyTorch ne segue i calcoli
-    ottimizzatore = torch.optim.Adam([theta], lr=PASSO_ADAM)
+    ottimizzatore = torch.optim.Adam([theta], lr=passo)
     for _ in range(passi):
-        J, A = scheletro_nella_scena(partenza.index_put((righe,), theta), spostamento)   # posa di partenza con le righe di ARTICOLAZIONI sostituite
+        J, A, V = scheletro_nella_scena(partenza.index_put((righe,), theta), spostamento)   # posa di partenza con le righe di ARTICOLAZIONI sostituite
         errore = (J[MANO] - torch.from_numpy(bersaglio).float()) / scala                  # mano - bersaglio, in metri
         perdita = (errore ** 2).sum() + (lam * (theta - riferimento[righe]) ** 2).sum()   # distanza^2 della mano + quanto ci si allontana dal riferimento
+        perdita = perdita + LAMBDA_TAVOLO * sotto_il_tavolo(V)                          # niente mano dentro il tavolo
         if rotazione_mano is not None:                                                   # la mano non deve girare
             perdita = perdita + LAMBDA_MANO * ((A[MANO, :3, :3] - rotazione_mano) ** 2).sum()
         ottimizzatore.zero_grad()                                   # cancella i gradienti del passo prima
@@ -119,35 +156,49 @@ n_avv, n_pausa, n_soll = [round(FPS * durata) for durata in (DURATA_AVVICINAMENT
 interpolazioni = [Slerp([0, 1], Rotation.from_rotvec(np.stack([posa0[j - 1].numpy(), posa_presa[j - 1].numpy()])))
                   for j in ARTICOLAZIONI]
 pose, spostamenti, bersagli, fasi = [], [], [], []                 # per ogni posa: la posa, dove sta il corpo, dove deve stare la mano, la fase
+mano_inizio = J0[MANO]                                             # dove parte la mano (posa iniziale)
+posa = posa0
 for k in range(n_avv):                                             # 2. avvicinamento
     s = k / (n_avv - 1)                                            # da 0 (inizio) a 1 (presa)
     s = 3 * s ** 2 - 2 * s ** 3                                    # tempo addolcito: parte e arriva piano
-    posa = posa0.clone()
-    posa[righe] = torch.from_numpy(np.stack([r([s]).as_rotvec()[0] for r in interpolazioni])).float()   # ogni articolazione a meta' strada (al punto s) tra le due rotazioni
-    pose.append(posa), spostamenti.append(spostamento0 + s * spostamento_avatar), bersagli.append(bersaglio), fasi.append("avvicinamento")   # anche il corpo avanza con lo stesso s
+    spostamento = spostamento0 + s * spostamento_avatar            # anche il corpo avanza con lo stesso s
+    b = (1 - s) * mano_inizio + s * bersaglio + ALZATA_CM / cm * np.sin(np.pi * s) * su   # l'arco: sale a meta' strada
+    if k == 0:
+        posa = posa0                                               # prima posa: quella iniziale
+    elif k == n_avv - 1:
+        posa = posa_presa                                          # ultima: proprio la posa di presa (niente scatto alla pausa)
+    else:
+        riferimento = posa0.clone()
+        riferimento[righe] = torch.from_numpy(np.stack([r([s]).as_rotvec()[0] for r in interpolazioni])).float()   # slerp al punto s
+        posa = ik(b, posa, riferimento, spostamento, PASSI_AVVICINAMENTO)   # parte dalla posa precedente
+    pose.append(posa), spostamenti.append(spostamento), bersagli.append(b), fasi.append("avvicinamento")
 contatto = n_avv - 1                                               # prima posa con la mano sul bersaglio
 for _ in range(n_pausa):                                           # 3. pausa: la posa di presa ripetuta
     pose.append(posa_presa), spostamenti.append(spostamento_presa), bersagli.append(bersaglio), fasi.append("pausa")
 salita = SOLLEVAMENTO_CM / float(loc["cm_per_unita"]) * su         # spostamento totale del bersaglio, in unita', verso l'alto
 posa = posa_presa
-rotazione_presa = scheletro_nella_scena(posa_presa, spostamento_presa)[1][MANO, :3, :3].detach()   # orientamento della mano al contatto
+J_presa, A_presa, _ = scheletro_nella_scena(posa_presa, spostamento_presa)
+rotazione_presa = A_presa[MANO, :3, :3].detach()                   # orientamento della mano al contatto
+mano_presa = J_presa[MANO].detach().numpy()                        # dove e' davvero la mano al contatto: con oggetti bassi
+                                                                   # resta un po' sopra il bersaglio (le dita non entrano nel tavolo)
 for k in range(1, n_soll + 1):                                     # 4. sollevamento
-    b = bersaglio + k / n_soll * salita                            # il bersaglio sale un po' a ogni posa
-    posa = ik(b, posa, posa_presa, spostamento_presa, PASSI_SOLLEVAMENTO, rotazione_presa)   # parte dalla posa precedente, resta vicina alla posa di presa, mano che non gira
+    b = mano_presa + k / n_soll * salita                           # il bersaglio sale un po' a ogni posa, da dove e' la mano
+    posa = ik(b, posa, posa_presa, spostamento_presa, PASSI_SOLLEVAMENTO, rotazione_presa, PASSO_ADAM_SOLLEVAMENTO)   # parte dalla posa precedente, resta vicina alla posa di presa, mano che non gira
     pose.append(posa), spostamenti.append(spostamento_presa), bersagli.append(b), fasi.append("sollevamento")
 
 # articolazioni e rotazione della mano di ogni posa, e controlli
 scheletri = [scheletro_nella_scena(p, t) for p, t in zip(pose, spostamenti)]   # lo scheletro di ogni posa
-articolazioni = np.stack([J.detach().numpy() for J, _ in scheletri])           # (pose x 24 x 3)
-rotazioni_mano = np.stack([A[MANO, :3, :3].detach().numpy() for _, A in scheletri])   # rotazione della mano in ogni posa: servira' a far ruotare l'oggetto con lei
+articolazioni = np.stack([J.detach().numpy() for J, _, _ in scheletri])        # (pose x 24 x 3)
+rotazioni_mano = np.stack([A[MANO, :3, :3].detach().numpy() for _, A, _ in scheletri])   # rotazione della mano in ogni posa: servira' a far ruotare l'oggetto con lei
 distanze = np.linalg.norm(articolazioni[:, MANO] - np.array(bersagli), axis=1) * cm   # mano - bersaglio in ogni posa, in cm
 passi = np.linalg.norm(np.diff(articolazioni[:, MANO], axis=0), axis=1) * cm   # passo k = da posa k a posa k+1: quanto si muove la mano (scatti)
 fine_pausa = contatto + n_pausa
-altezze = (articolazioni[:n_avv, MANO] - p_tavolo) @ su * cm      # altezza della mano sopra il tavolo durante l'avvicinamento: non deve attraversarlo
+altezze = np.array([altezza_minima_mano(V) for _, _, V in scheletri])   # punto piu' basso di avambraccio e mano sopra il tavolo, in ogni posa
 fasi = np.array(fasi)
 print(f"{len(pose)} pose a {FPS} fps: {n_avv} avvicinamento, {n_pausa} pausa, {n_soll} sollevamento; contatto = posa {contatto}")
 print(f"avatar spostato di {np.linalg.norm(spostamento_avatar) * cm:.0f} cm; mano al contatto a {distanze[contatto]:.1f} cm dal bersaglio")
-print(f"altezza minima della mano sopra il tavolo durante l'avvicinamento: {altezze.min():.1f} cm"
+print(f"punto piu' basso di avambraccio e mano sopra il tavolo: avvicinamento {altezze[:contatto].min():.1f} cm, "
+      f"contatto {altezze[contatto]:.1f} cm, sollevamento {altezze[fine_pausa:].min():.1f} cm"
       + ("  <-- SOTTO IL TAVOLO" if altezze.min() < 0 else ""))
 print(f"sollevamento: mano dal bersaglio in media {distanze[fasi == 'sollevamento'].mean():.1f} cm, "
       f"al massimo {distanze[fasi == 'sollevamento'].max():.1f} cm; alla fine a {distanze[-1]:.1f} cm")

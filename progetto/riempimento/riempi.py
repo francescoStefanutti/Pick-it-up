@@ -3,7 +3,7 @@ riempi.py - riempie la zona sotto l'oggetto tolto con le gaussiane dello splat d
 
 Ingressi: la scena senza oggetto e la zona da riempire (rimuovi.py), lo splat del tavolo vuoto gia' nel sistema della
 scena: B denso (addestra_scena.py, stesso COLMAP di A, gia' in metri).
-Zona = impronta allargata dell'oggetto (scatola di localizza.py + margine di rimuovi.py), dallo strato del tavolo alla
+Zona = impronta allargata dell'oggetto (scatola di localizza.py + MARGINE_TAVOLO_CM di rimuovi.py), dallo strato del tavolo alla
 cima. Passi:
   1. anello di confronto attorno all'impronta (da ANELLO_DA_CM a ANELLO_A_CM fuori), gaussiane solide del piano:
      a. altezza: differenza tra le mediane delle altezze sul tavolo nei due splat -> si sposta il tavolo vuoto lungo

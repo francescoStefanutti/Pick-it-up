@@ -1,6 +1,6 @@
 """
 video.py - il video dell'animazione: per ogni posa la persona vestita da veste.py e l'oggetto trasportato, disegnati
-nella scena con gsplat da una telecamera di A (COLMAP in metri), poi le immagini unite in un .mp4 con ffmpeg.
+nella scena con gsplat da una telecamera che gira attorno al tavolo, poi le immagini unite in un .mp4 con ffmpeg.
 
 Trasporto dell'oggetto (le gaussiane tolte da rimuovi.py, export/<SEQ>_oggetto.npz):
   - prima del contatto resta fermo;
@@ -14,10 +14,16 @@ oggetto, o riempita) piu' l'oggetto trasportato. Cosi' la zona sostituita si ved
 (il tavolo vuoto di B ha gaussiane fino a 5-7 cm sopra il piano, che coprirebbero la base dell'oggetto).
 La scena (gsplat, grado 3) e la persona (HUGS, grado 0) si disegnano insieme: alla persona si aggiungono coefficienti
 nulli fino al grado della scena. Video: libx264, -pix_fmt yuv420p, larghezza e altezza pari.
+Telecamera: parte esattamente dalla foto A/00000 (VISTA, la stessa su cui si clicca l'oggetto in maschere.py), poi
+gira lentamente verso destra di ARCO gradi (35) attorno all'azione. Perno p = punto dell'asse ottico di VISTA piu'
+vicino (in orizzontale) al punto a meta' tra l'oggetto (localizza.py) e il bacino dell'avatar (posiziona.py).
+La telecamera ruota rigidamente attorno all'asse verticale per p: centro C -> p + Rz(theta) (C - p), orientamento
+mondo -> telecamera R -> R Rz^T, quindi t = -R C. Siccome p sta sull'asse ottico, resta sempre al centro
+dell'immagine; distanza, altezza e inclinazione non cambiano, e a theta = 0 la telecamera e' proprio quella di VISTA.
+L'angolo segue (1 - cos)/2: parte e arriva piano. Formato: quello delle foto di A (1080x1928, verticale).
 
 Uso (ambiente cv, dalla cartella ml-hugs), dopo veste.py e riempi.py:
     python -m progetto.trasporto.video
-    VISTA=A/01439.png python -m progetto.trasporto.video     # da un'altra foto di A
 """
 import os
 import subprocess
@@ -32,11 +38,12 @@ from progetto.comune.render_gsplat import gaussians_from_npz, render
 
 SEQ = "stanza2"
 FOTOGRAMMA = 0                                 # numero nei nomi dei file (f000, da posiziona.py)
-VISTA = os.environ.get("VISTA", "A/00000.png") # da dove si guarda: una foto di A
 SCENA = f"export/{SEQ}_scena_riempita.npz"     # da riempi.py
 SCENA_ORIGINALE = f"export/{SEQ}_scena_gsplat_A_denso.npz"   # quella di localizza.py
 OGGETTO = f"export/{SEQ}_oggetto.npz"
 MANO = 23
+VISTA = "A/00000.png"                          # prima vista: la foto su cui si clicca l'oggetto
+ARCO = 35.0                                    # gradi verso destra (oltre ~40 compare una macchia scura sul pavimento, in basso a destra)
 BIANCO = torch.ones(3, device="cuda")
 
 
@@ -66,9 +73,28 @@ grado = int(dati_scena["scene_sh_degree"])
 scena = gaussians_from_npz(dati_scena, "scene")
 oggetto = gaussians_from_npz(np.load(OGGETTO), "scene")
 oggetto["shs"] = oggetto["shs"][:, :(grado + 1) ** 2]                    # stesso grado della scena
-cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == VISTA))
-nome_vista = VISTA.replace("/", "_").replace(".png", "")
-immagini = f"output/progetto/trasporto/video_{SEQ}_f{FOTOGRAMMA:03d}_vista{nome_vista}"
+K, R0, t0 = next(v[1:] for v in viste_metriche() if v[0] == VISTA)
+C0 = -R0.T @ t0                                                            # centro della telecamera di VISTA
+asse0 = R0[2]                                                              # direzione in cui guarda VISTA
+oggetto_xy = np.load(f"export/{SEQ}_localizzazione.npz")["centro_scatola"][:2]
+bacino_xy = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")["articolazioni"][0, :2]
+azione_xy = (oggetto_xy + bacino_xy) / 2
+s = (azione_xy - C0[:2]) @ asse0[:2] / (asse0[:2] @ asse0[:2])           # passo lungo l'asse di VISTA
+perno = C0 + s * asse0                                                     # sull'asse: resta al centro dell'immagine
+
+
+def camera_ruotata(gradi):
+    """La telecamera di VISTA girata di `gradi` verso destra attorno all'asse verticale per il perno."""
+    a = np.radians(gradi)
+    Rz = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    C = perno + Rz @ (C0 - perno)
+    R = R0 @ Rz.T
+    return camera_gsplat(K, R, -R @ C)
+
+
+n_pose = len(sequenza["pose"])
+angoli = ARCO * (1 - np.cos(np.pi * np.arange(n_pose) / max(n_pose - 1, 1))) / 2   # da 0 ad ARCO
+immagini = f"output/progetto/trasporto/video_{SEQ}_f{FOTOGRAMMA:03d}"
 os.makedirs(immagini, exist_ok=True)
 
 for k in range(len(sequenza["pose"])):
@@ -92,12 +118,12 @@ for k in range(len(sequenza["pose"])):
         M = torch.tensor(matrice_rotazione(R)[:(grado + 1) ** 2, :(grado + 1) ** 2], dtype=torch.float32, device="cuda")
         mosso["shs"] = torch.einsum("ij,njc->nic", M, oggetto["shs"])      # il colore ruota con l'oggetto
     gruppi = [persona, scena, mosso] if k >= sollevamento else [persona, scena]   # prima l'oggetto e' gia' nella scena originale
-    immagine, _, _ = render(gruppi, cam, BIANCO, grado)
+    immagine, _, _ = render(gruppi, camera_ruotata(angoli[k]), BIANCO, grado)
     immagine = (immagine.cpu().numpy() * 255).round().astype(np.uint8)
     h, w = immagine.shape[0] // 2 * 2, immagine.shape[1] // 2 * 2          # dimensioni pari per yuv420p
     imageio.imwrite(f"{immagini}/{k:03d}.png", immagine[:h, :w])
 
-video = f"output/progetto/trasporto/animazione_{SEQ}_f{FOTOGRAMMA:03d}_vista{nome_vista}.mp4"
+video = f"output/progetto/trasporto/animazione_{SEQ}_f{FOTOGRAMMA:03d}.mp4"
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", f"{immagini}/%03d.png",
                 "-c:v", "libx264", "-pix_fmt", "yuv420p", video], check=True)
 print(f"{len(sequenza['pose'])} immagini a {fps} fps ({len(sequenza['pose']) / fps:.1f} s), contatto alla posa "

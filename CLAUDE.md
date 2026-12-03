@@ -40,8 +40,9 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
   pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu124
   pip install 'https://github.com/nerfstudio-project/gsplat/releases/download/v1.5.3/gsplat-1.5.3%2Bpt24cu124-cp310-cp310-linux_x86_64.whl' imageio matplotlib
   ```
-  SAM 2 per ora gira sul Mac di Ludovica (`maschere.py`). Se servisse qui: chiede `torch>=2.5.1`, quindi
-  installarlo con `--no-deps` (dipendenze a mano) o in un ambiente separato solo per le maschere.
+- Ambiente conda **`sam2`** (2 dicembre): Python 3.10, torch 2.5.1 + CUDA 12.4, SAM 2 da git con
+  `SAM2_BUILD_CUDA=0` (l'avviso su `_C` mancante e' innocuo), matplotlib, huggingface_hub. Solo per `maschere.py`
+  (`DISPOSITIVO=cuda`); sul Mac di Ludovica resta `mps`.
 
 ## Repository
 
@@ -241,6 +242,14 @@ Il 2 dicembre: tolto anche `export_gaussians.py` (export di lab/stanza da HUGS) 
 `_human` e `_put_gaussians` (le usa `veste.py`), in italiano; `render_gsplat.py` in italiano e senza il controllo su
 lab. Alcuni vecchi script in `progetto/vm/` (stanza, "piu'") non girano piu': si recuperano da `prima-pulizia`. I commenti di Francesco negli script
 non si cambiano, salvo quelli sulla vecchia pipeline.
+
+**Catena completa (2-3 dicembre):** `bash progetto/clicca_e_anima.sh <nome>` (`MASCHERE_PRONTE=1` salta il clic):
+clic con conferma della maschera su A/00000 (sam2) → voto con visibilita' → `export/stanza2_selezione.npy` (si ferma se
+vuota) → posiziona (avatar davanti al centro della selezione) → localizza, rimuovi, riempi → sequenza, veste → video.
+Video: parte da A/00000 e gira rigidamente di 35° verso destra attorno a un perno sull'asse ottico. Localizza: piano
+RANSAC con candidati entro 8 raggi, presa sul lato destro dell'oggetto visto dalla persona. Rimuovi: zona del tavolo
+vuoto allargata di 6 cm. Sequenza: penalita' se la mano scende sotto il tavolo, avvicinamento ad arco (15 cm).
+Da sistemare: scatto della mano al contatto.
 
 In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
 

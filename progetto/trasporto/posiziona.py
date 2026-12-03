@@ -13,7 +13,9 @@ a z = 0, pavimento a quota_pavimento). SMPL e' in metri, quindi qui smpl_scale =
    (parete a x ~ 1,75 m dai punti di COLMAP), e guarda verso -x, cioe' verso le telecamere di A: si vedono viso,
    mano e oggetto. Dal lato x < 0 starebbe di spalle tra telecamera e tavolo e coprirebbe l'oggetto;
 3. posizione: bacino a DISTANZA dal bordo lungo del tavolo, all'altezza (y) dell'oggetto; piedi sul pavimento
-   (il vertice piu' basso a quota_pavimento).
+   (il vertice piu' basso a quota_pavimento). L'oggetto e' quello selezionato (export/<SEQ>_selezione.npy, dai voti):
+   centro = mediana dei centri delle gaussiane scelte, robusta ai pochi frammenti sbagliati. Non si usa
+   localizza.py perche' questa la legge l'avatar per scegliere il lato della presa: prima posiziona, poi localizza.
 Controllo: la sagoma SMPL proiettata, con le telecamere di COLMAP in metri, su VISTE foto di A, insieme al contorno
 del tavolo e all'impronta dell'oggetto.
 
@@ -40,7 +42,6 @@ PASSO = os.environ.get("PASSO", "010000")
 MODELLO = os.environ.get("MODELLO", "output/pretrained_models/citron")   # avatar che verra' vestito (veste.py): da qui la forma
                                                          # del corpo. Per ora citron (autori di HUGS): il nostro su C e' sfocato
 FOTOGRAMMA_C = int(os.environ.get("FOTOGRAMMA_C", 10))      # fotogramma di C da cui si prende la posa (10: di fronte, braccia giu')
-OGGETTO = os.environ.get("OGGETTO", "borraccia")
 DISTANZA = float(os.environ.get("DISTANZA", 0.30))         # metri tra bordo del tavolo e bacino
 LATO = os.environ.get("LATO", "fondo")      # "fondo": dietro il tavolo (x > lato corto), di fronte alle telecamere di A;
                                             # "davanti": dal lato delle telecamere (x < 0), di spalle, copre il tavolo
@@ -51,8 +52,10 @@ os.makedirs(USCITA, exist_ok=True)
 
 rif = np.load(f"export/{SEQ}_riferimento.npz")
 pavimento = float(rif["quota_pavimento"])
-centro_ogg = rif["centri_oggetti"][list(rif["oggetti"]).index(OGGETTO)]
-dim_ogg = rif["dimensioni_oggetti"][list(rif["oggetti"]).index(OGGETTO)]
+# oggetto selezionato: solo i centri delle gaussiane (np.load di un .npz legge un campo alla volta, non tutta la scena)
+scelte = np.load(f"export/{SEQ}_scena_gsplat_A_denso.npz")["scene_xyz"][np.load(f"export/{SEQ}_selezione.npy")]
+centro_ogg = np.append(np.median(scelte[:, :2], axis=0), 0.0)                # sul piano del tavolo (z = 0), come il metro
+dim_ogg = np.percentile(scelte, 95, axis=0) - np.percentile(scelte, 5, axis=0)   # ingombro, per il disegno di controllo
 
 # 1. posa e forma dall'addestramento di HUGS. Fotogrammi di addestramento = tutti tranne quelli di validazione e test
 # (2, 7, 12, ...: get_data_splits in hugs/datasets/neuman.py), nello stesso ordine crescente.
@@ -87,12 +90,12 @@ spostamento = np.array([bacino[0] - articolazioni0[0, 0], bacino[1] - articolazi
                         pavimento - vertici0[:, 2].min()])
 vertici, articolazioni = vertici0 + spostamento, articolazioni0 + spostamento
 np.savez(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz", articolazioni=articolazioni, orientamento=orientamento,
-         posa=posa, forma=forma, spostamento=spostamento, scala=1.0, fotogramma=FOTOGRAMMA_C, oggetto=OGGETTO)
+         posa=posa, forma=forma, spostamento=spostamento, scala=1.0, fotogramma=FOTOGRAMMA_C)
 
 altezza = vertici[:, 2].max() - vertici[:, 2].min()
 print(f"posa del fotogramma {FOTOGRAMMA_C} di C ({POSE_C}, passo {PASSO}), forma di {MODELLO}; avatar alto {altezza * 100:.1f} cm")
 print(f"bacino in ({articolazioni[0, 0]:.3f}, {articolazioni[0, 1]:.3f}, {articolazioni[0, 2]:.3f}) m; "
-      f"{OGGETTO} in ({centro_ogg[0]:.3f}, {centro_ogg[1]:.3f}); mano destra a "
+      f"oggetto selezionato ({len(scelte)} gaussiane) in ({centro_ogg[0]:.3f}, {centro_ogg[1]:.3f}); mano destra a "
       f"{np.linalg.norm(articolazioni[23, :2] - centro_ogg[:2]) * 100:.1f} cm in orizzontale dall'oggetto")
 print(f"distanza minima del corpo dal bordo del tavolo: {np.min(avanti[0] * (bordo - vertici[:, 0])) * 100:.1f} cm")
 
@@ -136,4 +139,4 @@ for i in scelte:
 h = min(x.shape[0] for x in immagini)
 cv2.imwrite(f"{USCITA}/posiziona_{SEQ}.jpg", np.concatenate([x[:h] for x in immagini], 1), [cv2.IMWRITE_JPEG_QUALITY, 85])
 print(f"salvati export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz e {USCITA}/posiziona_{SEQ}.jpg "
-      f"(rosso: avatar; verde: tavolo; azzurro: {OGGETTO}; gialli: bacino e mano destra)")
+      f"(rosso: avatar; verde: tavolo; azzurro: oggetto; gialli: bacino e mano destra)")

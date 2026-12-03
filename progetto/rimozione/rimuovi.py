@@ -32,6 +32,9 @@ from progetto.comune.render_gsplat import gaussians_from_npz, render
 
 SEQ = "stanza2"
 MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto
+MARGINE_TAVOLO_CM = 6.0    # per il piano del tavolo da sostituire (riempi.py) la zona e' piu' larga: nel tavolo vuoto
+                           # (B) il piano e' fatto di gaussiane grandi con il centro anche qualche cm piu' in la', e con
+                           # 3 cm il pezzo incollato era semi-trasparente (si vedeva la macchia sotto; flacone, 2 dicembre)
 N_SIGMA = 2.0              # spessore dello strato del tavolo: N_SIGMA volte il rumore del piano, sopra e sotto
 SOTTO_CM = 3.0             # la zona da riempire scende fin qui sotto la superficie: si sostituisce tutto lo spessore del piano
 MARGINE_NUCLEO_CM = 1.0    # oggetto da trasportare: margine sulla scatola dell'oggetto
@@ -55,14 +58,16 @@ h = (xyz - p_tavolo) @ normale                  # altezza sul piano del tavolo
 mezze = dimensioni[:2] / 2 + margine            # mezze dimensioni orizzontali della scatola allargata
 cima = dimensioni[2] + margine                  # dimensioni[2] = altezza dell'oggetto dal tavolo alla cima
 impronta = (np.abs(q[:, 0]) <= mezze[0]) & (np.abs(q[:, 1]) <= mezze[1])   # gaussiane sopra o sotto la base allargata, non consideriamo quindi limiti d'altezza (la colonna infinita)
+mezze_tavolo = dimensioni[:2] / 2 + MARGINE_TAVOLO_CM / cm_per_unita     # impronta piu' larga per il piano da sostituire
+impronta_tavolo = (np.abs(q[:, 0]) <= mezze_tavolo[0]) & (np.abs(q[:, 1]) <= mezze_tavolo[1])
 
 a = scelti                                                          # gaussiane scelte dal voto
 b = ~scelti & impronta & (h > spessore) & (h < cima)                # gaussiane non scelte dal voto, ma che stanno sopra lo strato del tavolo. gaussiane dell'oggetto ma che non erano state prese dal voto
 tolte = a | b                                                       # le tolgo entrambe
 fondo = -SOTTO_CM / cm_per_unita                                    # fondo della zona da riempire, sotto la superficie del tavolo
-c = ~tolte & impronta & (h >= fondo) & (h <= spessore)              # il piano del tavolo sotto l'oggetto, con il suo spessore (la macchia mai vista). Non si tolgono qui, perché altrimenti resterebbe un buco: riempi.py le sostituira'
+c = ~tolte & impronta_tavolo & (h >= fondo) & (h <= spessore)              # il piano del tavolo sotto l'oggetto, con il suo spessore (la macchia mai vista). Non si tolgono qui, perché altrimenti resterebbe un buco: riempi.py le sostituira'
 resta = ~tolte                                                      # quelle che rimangono nella scena
-print(f"margine {MARGINE_CM:.1f} cm, strato del tavolo +/- {spessore * cm_per_unita:.2f} cm\n"
+print(f"margine {MARGINE_CM:.1f} cm (tavolo {MARGINE_TAVOLO_CM:.1f} cm), strato del tavolo +/- {spessore * cm_per_unita:.2f} cm\n"
       f"a. selezionate tolte: {a.sum()}\nb. non selezionate tolte (nella scatola allargata): {b.sum()}\n"
       f"c. gaussiane del tavolo nella zona da riempire: {c.sum()}\nrestano {resta.sum()} gaussiane su {len(xyz)}")
 
@@ -70,7 +75,7 @@ print(f"margine {MARGINE_CM:.1f} cm, strato del tavolo +/- {spessore * cm_per_un
 np.savez(f"export/{SEQ}_scena_senza_oggetto.npz",
          **{k: scena[k][resta] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
 np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,   # È tutto quello che servirà a riempi.py
-         assi=assi, mezze_dimensioni=mezze, fondo=fondo, cima=cima, normale_tavolo=normale,
+         assi=assi, mezze_dimensioni=mezze_tavolo, fondo=fondo, cima=cima, normale_tavolo=normale,
          punto_tavolo=p_tavolo, margine=margine, spessore=spessore, cm_per_unita=cm_per_unita)
 # d. oggetto da trasportare: solo il nucleo delle gaussiane tolte. La frangia attorno alla base (tavolo, ombra di
 #    contatto, rumore del piano) si toglie ma non si porta via con l'oggetto: nucleo = dentro la scatola dell'oggetto

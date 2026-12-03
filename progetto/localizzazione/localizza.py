@@ -9,7 +9,7 @@ Passi:
   A. pulizia; centro e covarianza pesati con l'opacita', con la forma di ogni gaussiana
   B. piano d'appoggio (il tavolo) con RANSAC: la sua normale e' il "su"
   C. assi dritti: verticale = normale del tavolo, i due orizzontali con la PCA sul piano
-  D. punto di presa sul lato rivolto alla persona, a meta' altezza
+  D. punto di presa sul lato destro dell'oggetto visto dalla persona, a meta' altezza
 
 La scena e' gia' in metri (metro.py), quindi 1 unita' = 100 cm; le telecamere vengono da COLMAP in metri
 (progetto/comune/colmap_metrico.py); la persona e' l'avatar messo nella scena da posiziona.py (bacino dello scheletro).
@@ -65,7 +65,10 @@ tutte = scena["scene_xyz"] - mediano                                        # st
 h = tutte @ su_tel                                                          # altezza di ogni gaussiana
 r = np.linalg.norm(tutte - np.outer(h, su_tel), axis=1)                     # distanza orizzontale
 cand = scena["scene_xyz"][~scelti & (scena["scene_opacity"][:, 0] > 0.5)                    # le gaussiane del tavolo: non appartengono all'oggetto, non sono semitrasparenti
-                          & (np.abs(h - fondo) < 0.5 * (cima - fondo)) & (r < 2 * r_ogg)]   # stanno all'altezza del fondo dell'oggetto, e a una distanza minore di 2 raggi
+                          & (np.abs(h - fondo) < 0.5 * (cima - fondo)) & (r < 8 * r_ogg)]   # stanno all'altezza del fondo dell'oggetto, e a una distanza minore di 8 raggi
+# 8 raggi e non 2 (2 dicembre): su un pezzo di tavolo di ~12 cm attorno a un oggetto stretto la normale usciva storta
+# (flacone 5,1 gradi, borraccia 2,5 gradi dalla z del metro) e il riempimento sbagliava strato e altezza; con 8 raggi
+# (~40 cm) l'errore scende sotto 1 grado
 
 # B3. RANSAC: tanti piani per 3 punti a caso; tra quelli quasi orizzontali vince quello con piu' candidati vicini
 tol = 0.03 * max(cima - fondo, 2 * r_ogg)                          # tolleranza per cui un punto è "vicino al piano"
@@ -124,10 +127,13 @@ centro_scatola = centro + assi @ ((lo + hi) / 2)                            # a 
 
 # ---------------------------------------------------------------------------------------------
 # D. punto di presa: si trova la direzione orizzontale dall’oggetto alla persona, si cammina dal centro dell’oggetto in quella direzione fino al bordo, quel punto sul bordo è il punto di presa.
+# Dal 2 dicembre la presa e' sul lato DESTRO dell'oggetto visto dalla persona (la mano destra lo prende di fianco, piu'
+# naturale che sul lato rivolto alla persona): si cammina nella direzione destra = (persona -> oggetto) x su.
 centro_persona = np.load(f"export/{SEQ}_smpl_f000.npz")["articolazioni"][0]     # bacino dell'avatar, da posiziona.py
 verso = centro_persona - centro_scatola                                     # direzione da scatola a persona
 verso -= (verso @ normale) * normale                                        # solo la parte orizzontale
 verso /= np.linalg.norm(verso)
+verso = np.cross(-verso, normale)                                           # destra della persona che guarda l'oggetto
 if min(dimensioni[:2]) > 0.85 * max(dimensioni[:2]):                        # se l'oggetto è tondo (dimensioni sui due assi orizzontali simili)
     t = dimensioni[:2].mean() / 2                                           # allora la distanza è il raggio
 else:

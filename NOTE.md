@@ -722,3 +722,18 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Problemi: alcuni vecchi script in `progetto/vm/` (addestra_hugs.sh, piu/, controlli/) usano le funzioni tolte e
   non girano piu' (non modificati; recuperabili dall'etichetta `prima-pulizia`).
 - Prossimo passo: le altre cartelle (localizzazione, riferimento, riprese, scena, persona).
+
+## 2026-12-03 · Catena dal clic al video e correzioni
+- Cosa: ambiente `sam2` sul PC; `maschere.py` con finestra di conferma della maschera; `clicca_e_anima.sh` lancia
+  tutta la catena; `posiziona.py` mette l'avatar davanti al centro della selezione (non piu' dal metro); `video.py`
+  parte da A/00000 e gira di 35° verso destra; voti adattati al pacchetto di stanza2 (`export/stanza2_selezione_*.npy`).
+- Correzioni: `localizza.py` piano RANSAC con candidati entro 8 raggi (piano inclinato sotto il flacone) e presa sul
+  lato destro; `rimuovi.py` `MARGINE_TAVOLO_CM = 6` (toppa di B semitrasparente); `sequenza.py` penalita' della mano
+  sotto il tavolo, avvicinamento ad arco, sollevamento dalla mano al contatto con passo di Adam piu' piccolo.
+- Perché: un clic deve bastare per arrivare al video; la mano bucava il tavolo di 9 cm.
+- File toccati: `progetto/clicca_e_anima.sh`, `selezione/{maschere,voto,voto_visibilita,voto_pesato}.py`,
+  `trasporto/{posiziona,sequenza,video}.py`, `localizzazione/localizza.py`, `rimozione/rimuovi.py`,
+  `riempimento/riempi.py`, CLAUDE.md; tolti gli script vecchi di Ludovica su `counter`.
+- Problemi e soluzioni: primo clic sul muro → voto vuoto e crash di posiziona: conferma della maschera e controllo
+  nello script. Oltre ~40° di rotazione compare una macchia sul pavimento: arco di 35°.
+- Prossimo passo: scatto della mano al contatto; valutazione dei tre voti con gli script di Ludovica.

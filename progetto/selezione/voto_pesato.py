@@ -1,3 +1,5 @@
+# Uso (ambiente cv, dalla cartella ml-hugs; serve la GPU, quindi non sul Mac):
+#     python -m progetto.selezione.voto_pesato data/stanza2/maschere/borraccia
 import numpy as np
 from PIL import Image
 import os as os
@@ -61,3 +63,9 @@ fuori = colori.grad[:, 1].cpu().numpy().astype(np.float32)
 oggetto = os.path.basename(os.path.normpath(cartella_maschere))
 np.savez(f"export/stanza2_pesi_{oggetto}.npz", dentro=dentro, fuori=fuori)
 print(f"gaussiane con peso dentro > 0: {(dentro > 0).sum()}")
+
+# Regola di FlashSplat: una gaussiana e' dell'oggetto se, sommando tutte le viste che votano, pesa piu' nei pixel
+# dentro la maschera che in quelli fuori. Le gaussiane mai viste (dentro = fuori = 0) restano fuori.
+scelti = dentro > fuori
+np.save("export/stanza2_selezione_pesato.npy", scelti)
+print(f"gaussiane scelte (dentro > fuori): {scelti.sum()} -> export/stanza2_selezione_pesato.npy")

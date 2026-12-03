@@ -1,16 +1,18 @@
+# Uso (ambiente cv, dalla cartella ml-hugs):
+#     python -m progetto.selezione.voto_visibilita data/stanza2/maschere/borraccia
+# Sul Mac: PACCHETTO=~/Downloads/pacchetto_stanza2 python -m progetto.selezione.voto_visibilita <cartella delle maschere>
 import numpy as np
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from PIL import Image
 import os as os
-import matplotlib.pyplot as plt
 import sys as sys
 
-from colmap_io import load_views
-from proiezione_veloce import proiezione_veloce
+from progetto.selezione.colmap_io import load_views
+from progetto.selezione.proiezione_veloce import proiezione_veloce
 
-scene = "counter"
-cartella_maschere = sys.argv[1]
-scene = os.path.expanduser("~/Downloads/pacchetto_stanza2")
+scene = os.path.expanduser(os.environ.get("PACCHETTO", "export/pacchetto_stanza2"))
 cartella_maschere = sys.argv[1]
 views = load_views(scene, image_dir="immagini", colmap_dir="colmap", prefisso="A/")
 punti = np.load(f"{scene}/scena.npz")["scene_xyz"]
@@ -50,7 +52,6 @@ for view in views:
     profondita = np.where(dati["alpha"] > 0.5, dati["depth"].astype(np.float32), 0)
     #Dove alpha è bassa (il rendering lì non ha una superficie sicura) la distanza
     #non è affidabile, quindi metti 0.
-    prof = view["camera"].proj(points)[:, 2]
     righe = np.clip(v.astype(int), 0, view["height"] - 1)
     colonne = np.clip(u.astype(int), 0, view["width"] - 1)
     visibile = (seen == 1) & (prof <= profondita[righe, colonne] * 1.02)
@@ -58,6 +59,9 @@ for view in views:
     dentro += np.where(visibile & (maschera[righe, colonne] == 1), 1, 0)
 punteggio = dentro / np.maximum(visibili, 1)
 scelti = (punteggio >= 0.5) & (visibili >= 5)
+scelti_tutti = np.zeros(len(punti), dtype=bool)        # un vero/falso per OGNI gaussiana della scena (contratto)
+scelti_tutti[indici[scelti]] = True
+np.save("export/stanza2_selezione_visibilita.npy", scelti_tutti)
 print("punti con soglia 0.8:", ((punteggio >= 0.8) & (visibili >= 5)).sum())
 print(f"punti scelti: {scelti.sum()}")
 print("max foto che vedono un punto:", visibili.max())
@@ -73,7 +77,7 @@ for i in range(len(points)):
     if seen[i]==1 and scelti[i]:
         u_rossi.append(u[i])
         v_rossi.append(v[i])
-np.save("counter/scelti.npy", scelti)
 plt.imshow(foto)
 plt.scatter(u_rossi, v_rossi, s=2, c="red")
-plt.show()
+os.makedirs("output/progetto/selezione", exist_ok=True)
+plt.savefig("output/progetto/selezione/voto_visibilita.png", dpi=100, bbox_inches="tight")

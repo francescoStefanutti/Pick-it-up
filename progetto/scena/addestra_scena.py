@@ -241,24 +241,25 @@ def scava(scelte):
         u = (fx * q[:, 0] / q[:, 2] + cx).long() // SCAVO_CELLA  # si proiettano in pixel con la formula pinhole si trova in quale cella cade ognuno
         v = (fy * q[:, 1] / q[:, 2] + cy).long() // SCAVO_CELLA
         ok = (q[:, 2] > 0) & (u >= 0) & (u < nc) & (v >= 0) & (v < nr)      # tiene solo i punti davanti alla telecamera (z > 0) e dentro l'immagine.
-        griglia = torch.full((nr * nc,), float("inf"), device=dev)          # i costruisce una griglia di profondità: per ogni cella, la distanza del punto osservato più vicino in quella cella.
+        griglia = torch.full((nr * nc,), float("inf"), device=dev)          # ai costruisce una griglia di profondità: per ogni cella, la distanza del punto osservato più vicino in quella cella.
         griglia.scatter_reduce_(0, (v * nc + u)[ok], q[ok, 2], reduce="amin")   # profondita' minima per cella
-        q = X @ R.T + t
-        u, v = fx * q[:, 0] / q[:, 2] + cx, fy * q[:, 1] / q[:, 2] + cy
-        dentro = (q[:, 2] > 0.05) & (u >= 0) & (u < L) & (v >= 0) & (v < A)
-        dd = griglia[(v.long().clamp(0, A - 1) // SCAVO_CELLA) * nc + u.long().clamp(0, L - 1) // SCAVO_CELLA]
+        q = X @ R.T + t     # si portano tutte nel sistema della stessa telecamera
+        u, v = fx * q[:, 0] / q[:, 2] + cx, fy * q[:, 1] / q[:, 2] + cy         # si proiettano in pixel
+        dentro = (q[:, 2] > 0.05) & (u >= 0) & (u < L) & (v >= 0) & (v < A)     # tiene solo quelle almeno 5 cm davanti alla telecamera e che cadono nell'immagine:
+        dd = griglia[(v.long().clamp(0, A - 1) // SCAVO_CELLA) * nc + u.long().clamp(0, L - 1) // SCAVO_CELLA]      # Per ogni gaussiana si legge nella griglia la profondità della superficie nella sua cella
         dentro = dentro & torch.isfinite(dd)
-        provate += dentro.int()
-        violazioni += (dentro & (q[:, 2] < SCAVO_RAPPORTO * dd)).int()
-    return (violazioni >= SCAVO_MIN) & (violazioni.float() >= SCAVO_FRAZIONE * provate.float())
+        provate += dentro.int()     # +1 per ogni gaussiana che questa vista ha potuto giudicare.
+        violazioni += (dentro & (q[:, 2] < SCAVO_RAPPORTO * dd)).int()          # +1 se la gaussiana sta a meno del 70% della profondità della superficie
+    return (violazioni >= SCAVO_MIN) & (violazioni.float() >= SCAVO_FRAZIONE * provate.float())     # Una gaussiana si toglie se valgono tutte e due le condizioni:
 
 
+# L'SSIM confronta due immagini come le guarderebbe una persona: non pixel per pixel, ma zona per zona, guardando tre cose: luminosità media, contrasto e struttura
 def ssim(a, b):
-    """SSIM con finestra gaussiana 11x11 (sigma 1,5), immagini (H, W, 3) in [0, 1]."""
-    g = torch.exp(-((torch.arange(11, device=dev) - 5.0) ** 2) / (2 * 1.5 ** 2)); g = g / g.sum()
-    w = (g[:, None] * g[None, :]).expand(3, 1, 11, 11)
-    a, b = a.permute(2, 0, 1)[None], b.permute(2, 0, 1)[None]
-    m = lambda x: F.conv2d(x, w, padding=5, groups=3)
+    # La "zona" è una finestra gaussiana 11 × 11 pixel: pesa di più il centro e meno i bordi.
+    g = torch.exp(-((torch.arange(11, device=dev) - 5.0) ** 2) / (2 * 1.5 ** 2)); g = g / g.sum() # g è una gaussiana 1D su 11 valori (da −5 a 5, deviazione 1,5), normalizzata a somma 1;
+    w = (g[:, None] * g[None, :]).expand(3, 1, 11, 11)              #  la trasforma in una finestra 2D 11 × 11 e poi ne fa una copia per ognuno dei 3 canali colore.
+    a, b = a.permute(2, 0, 1)[None], b.permute(2, 0, 1)[None]       #  Le immagini passano dalla forma (altezza, larghezza, canali) a (1, canali, altezza, larghezza), quella che vuole la convoluzione di PyTorch.
+    m = lambda x: F.conv2d(x, w, padding=5, groups=3)               # m è la media locale: la convoluzione con la finestra calcola, per ogni pixel, la media pesata della zona 11 × 11 attorno
     ma, mb = m(a), m(b)
     va, vb, cab = m(a * a) - ma ** 2, m(b * b) - mb ** 2, m(a * b) - ma * mb
     return (((2 * ma * mb + 1e-4) * (2 * cab + 9e-4)) / ((ma ** 2 + mb ** 2 + 1e-4) * (va + vb + 9e-4))).mean()
