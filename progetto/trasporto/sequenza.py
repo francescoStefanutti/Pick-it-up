@@ -9,7 +9,10 @@ sequenza.py - le pose dello scheletro per l'animazione: avvicinamento, pausa al 
    Ogni posa e' un'IK verso un bersaglio che va dalla mano iniziale al punto di presa lungo un arco che sale di
    ALZATA_CM a meta' strada, (1 - s) inizio + s presa + ALZATA sin(pi s) su; la posa di riferimento e' lo slerp
    (interpolazione delle rotazioni) tra posa iniziale e posa di presa. Con il solo slerp (fino al 2 dicembre) la
-   mano passava bassa sopra il tavolo e le dita lo attraversavano fino a 9 cm;
+   mano passava bassa sopra il tavolo e le dita lo attraversavano fino a 9 cm. Anche l'ultima posa e' un'IK dalla
+   precedente, e diventa la posa di presa di pausa e sollevamento (la posa del punto 1 resta solo come fine dello
+   slerp). Fino al 3 dicembre l'ultima posa era sostituita dalla posa del punto 1 e l'IK usava il passo 0,02: la mano
+   restava ferma (~1 cm per posa) ma girava di 17-35 gradi a posa nelle ultime quattro, cioe' lo scatto al contatto;
 3. pausa: la mano resta ferma sul bersaglio. `contatto` = indice della prima posa a contatto (t0 del trasporto);
 4. sollevamento: il bersaglio sale lungo la normale del tavolo; a ogni posa l'IK riparte dalla precedente e
    regolarizza verso la posa di presa, e tiene ferma la mano: termine LAMBDA_MANO ||R_mano - R_mano(contatto)||^2
@@ -42,9 +45,10 @@ ARTICOLAZIONI = BRACCIO + SCHIENA        # le articolazioni che l'IK puo' ruotar
 LAMBDA_BRACCIO, LAMBDA_SCHIENA = 1e-3, 1e-2   # quanto "costa" allontanarsi dalla posa di riferimento (m^2 per rad^2): ruotare di 1 rad costa come avere la mano a ~3 cm (braccio) o ~10 cm (schiena) dal bersaglio, quindi il corpo usa prima il braccio e si china solo se non basta
 PORTATA = 0.9                            # bersaglio comodo entro il 90% della lunghezza del braccio
 PASSI_PRESA, PASSI_SOLLEVAMENTO, PASSO_ADAM = 500, 100, 0.02   # correzioni di Adam per la posa di presa e per ogni posa del sollevamento, e quanto grande ognuna
-PASSO_ADAM_SOLLEVAMENTO = 0.005          # nel sollevamento si parte da una posa gia' quasi giusta: Adam nelle prime correzioni
-                                         # muove ogni rotazione di circa lr, e con 0,02 (e la penalita' del tavolo) la mano
-                                         # scattava di 3-5 cm tra la pausa e il sollevamento
+PASSO_ADAM_FINE = 0.005                  # avvicinamento e sollevamento: si parte da una posa gia' quasi giusta, e Adam muove ogni
+                                         # rotazione di circa lr a ogni correzione anche quando il gradiente e' piccolo; con 0,02
+                                         # la mano scattava di 3-5 cm tra pausa e sollevamento, e nelle ultime pose
+                                         # dell'avvicinamento il braccio girava di 20-35 gradi a posa con la mano quasi ferma
 FPS = 15                                 # pose al secondo (15 per le prove, 25 nel video finale)
 DURATA_AVVICINAMENTO, PAUSA, DURATA_SOLLEVAMENTO = 2.0, 0.5, 1.5    # secondi
 SOLLEVAMENTO_CM = 20.0                   # di quanto sale la mano con l'oggetto
@@ -54,7 +58,7 @@ SPALLA, GOMITO, MANO = 17, 19, 23        # numeri delle articolazioni usate per 
 LAMBDA_TAVOLO = 10.0                     # peso della penalita' del tavolo (m^-2): 1 cm sotto costa come la mano a ~3 cm dal bersaglio
 MARGINE_TAVOLO_CM = 0.5                  # la mano deve restare almeno cosi' sopra il piano
 ALZATA_CM = 15.0                         # di quanto sale l'arco dell'avvicinamento a meta' strada
-PASSI_AVVICINAMENTO = 100                # correzioni di Adam per ogni posa dell'avvicinamento
+PASSI_AVVICINAMENTO = 300                # correzioni di Adam per ogni posa dell'avvicinamento (passo piccolo: ne servono di piu')
 
 scheletro = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")    # lo scheletro dell'avatar nella scena, da posiziona.py
 loc = np.load(f"export/{SEQ}_localizzazione.npz")                  # punto di presa, tavolo e scala, da localizza.py
@@ -165,13 +169,13 @@ for k in range(n_avv):                                             # 2. avvicina
     b = (1 - s) * mano_inizio + s * bersaglio + ALZATA_CM / cm * np.sin(np.pi * s) * su   # l'arco: sale a meta' strada
     if k == 0:
         posa = posa0                                               # prima posa: quella iniziale
-    elif k == n_avv - 1:
-        posa = posa_presa                                          # ultima: proprio la posa di presa (niente scatto alla pausa)
     else:
         riferimento = posa0.clone()
         riferimento[righe] = torch.from_numpy(np.stack([r([s]).as_rotvec()[0] for r in interpolazioni])).float()   # slerp al punto s
-        posa = ik(b, posa, riferimento, spostamento, PASSI_AVVICINAMENTO)   # parte dalla posa precedente
+        posa = ik(b, posa, riferimento, spostamento, PASSI_AVVICINAMENTO, passo=PASSO_ADAM_FINE)   # parte dalla posa precedente
     pose.append(posa), spostamenti.append(spostamento), bersagli.append(b), fasi.append("avvicinamento")
+posa_presa = posa                                                  # la posa di presa e' quella a cui arriva l'avvicinamento:
+                                                                   # niente salto verso la soluzione del punto 1
 contatto = n_avv - 1                                               # prima posa con la mano sul bersaglio
 for _ in range(n_pausa):                                           # 3. pausa: la posa di presa ripetuta
     pose.append(posa_presa), spostamenti.append(spostamento_presa), bersagli.append(bersaglio), fasi.append("pausa")
@@ -183,7 +187,7 @@ mano_presa = J_presa[MANO].detach().numpy()                        # dove e' dav
                                                                    # resta un po' sopra il bersaglio (le dita non entrano nel tavolo)
 for k in range(1, n_soll + 1):                                     # 4. sollevamento
     b = mano_presa + k / n_soll * salita                           # il bersaglio sale un po' a ogni posa, da dove e' la mano
-    posa = ik(b, posa, posa_presa, spostamento_presa, PASSI_SOLLEVAMENTO, rotazione_presa, PASSO_ADAM_SOLLEVAMENTO)   # parte dalla posa precedente, resta vicina alla posa di presa, mano che non gira
+    posa = ik(b, posa, posa_presa, spostamento_presa, PASSI_SOLLEVAMENTO, rotazione_presa, PASSO_ADAM_FINE)   # parte dalla posa precedente, resta vicina alla posa di presa, mano che non gira
     pose.append(posa), spostamenti.append(spostamento_presa), bersagli.append(b), fasi.append("sollevamento")
 
 # articolazioni e rotazione della mano di ogni posa, e controlli

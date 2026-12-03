@@ -750,3 +750,14 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
   (scarta gaussiane quasi trasparenti), per questo c'e' anche l'IoU pesato.
 - File toccati: `progetto/selezione/valutazione.py`, `progetto/selezione/selezione_pesata.py`, NOTE.md.
 - Prossimo passo: stessa valutazione su scatola e flacone; scatto della mano al contatto.
+
+## 2026-12-03 · Scatto della mano al contatto
+- Cosa: in `sequenza.py` l'avvicinamento usa il passo di Adam 0,005 (`PASSO_ADAM_FINE`, lo stesso del sollevamento)
+  con 300 correzioni per posa, e anche l'ultima posa e' un'IK dalla precedente, che diventa la posa di presa.
+- Perché: nelle ultime 4 pose la mano si spostava di ~1 cm ma girava di 17-35 gradi a posa (gomito fino a 27):
+  Adam con 0,02 vagava tra pose equivalenti, e l'ultima posa era sostituita dalla posa di presa calcolata a parte.
+- Risultato (scatola): rotazione della mano al massimo 6 gradi a posa, gomito 4; mano al contatto a 0,5 cm dal
+  bersaglio (prima 1,2); mano sempre almeno 0,5 cm sopra il tavolo. sequenza.py ora impiega ~2 minuti.
+- Provate e scartate: IK che parte ogni volta dallo slerp (salti fino a 18 cm), termine di continuita' (poco utile).
+- File toccati: `progetto/trasporto/sequenza.py`, NOTE.md.
+- Prossimo passo: controllare il video; valutazione su scatola e flacone.

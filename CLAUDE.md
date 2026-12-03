@@ -249,7 +249,7 @@ vuota) → posiziona (avatar davanti al centro della selezione) → localizza, r
 Video: parte da A/00000 e gira rigidamente di 35° verso destra attorno a un perno sull'asse ottico. Localizza: piano
 RANSAC con candidati entro 8 raggi, presa sul lato destro dell'oggetto visto dalla persona. Rimuovi: zona del tavolo
 vuoto allargata di 6 cm. Sequenza: penalita' se la mano scende sotto il tavolo, avvicinamento ad arco (15 cm).
-Da sistemare: scatto della mano al contatto.
+Avvicinamento con passo di Adam 0,005 (3 dicembre): niente piu' scatto della mano al contatto.
 
 In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
 
