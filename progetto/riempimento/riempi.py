@@ -32,7 +32,6 @@ from progetto.comune.render_gsplat import gaussians_from_npz, render
 
 SEQ = "stanza2"
 ANELLO_DA_CM, ANELLO_A_CM = 3.0, 15.0   # anello di confronto: quanto fuori dall'impronta comincia e finisce
-                                        # (il piano spesso arriva a 8 cm, poi nuvole di B tra 21 e 30 cm)
 STRATO_CM = 2.0                         # nell'anello si considerano solo le gaussiane entro 2 cm dal piano del tavolo verticalmente
 VISTE = ["A/00000.png", "A/01439.png"]
 SCENA_CON_OGGETTO = f"export/{SEQ}_scena_gsplat_A_denso.npz"
@@ -50,7 +49,6 @@ vuoto = dict(np.load(TAVOLO_VUOTO))                    # splat del tavolo vuoto
 
 
 # posizione descrive ogni gaussiana con "quanto fuori dal buco" e "quanto sopra il tavolo"; anello usa questi due numeri per scegliere le gaussiane del tavolo attorno al buco, che servono per il confronto del pezzo 4.
-
 def posizione(xyz):
     """Coordinate rispetto alla zona: distanza fuori dall'impronta (0 dentro) e altezza sul tavolo."""
     q = (xyz - centro) @ assi            # gaussiane in riferimento oggetto: quanto lungo, quanto corto, quanto su
@@ -90,16 +88,13 @@ nuove["scene_shs"][:, 0] = (base - 0.5) / C0                   # converto colore
 nuove["scene_shs"][:, 1:] *= guadagno                          # coefficienti delle armoniche sferiche che dipendono dalla direzione, scalati allo stesso modo
 
 # La scena riempita, le gaussiane di resta più quelle di nuove
-riempita = {k: np.concatenate([resta[k], nuove[k]]) if resta[k].ndim > 0 and len(resta[k]) == len(resta["scene_xyz"])
-            else resta[k] for k in resta}
+riempita = {k: np.concatenate([resta[k], nuove[k]]) if resta[k].ndim > 0 and len(resta[k]) == len(resta["scene_xyz"]) else resta[k] for k in resta}
 np.savez(f"export/{SEQ}_scena_riempita.npz", **riempita)
-print(f"tolte {via.sum()} gaussiane della macchia, aggiunte {dentro.sum()} del tavolo vuoto -> "
-      f"export/{SEQ}_scena_riempita.npz ({len(riempita['scene_xyz'])} gaussiane)")
+print(f"tolte {via.sum()} gaussiane della macchia, aggiunte {dentro.sum()} del tavolo vuoto -> "f"export/{SEQ}_scena_riempita.npz ({len(riempita['scene_xyz'])} gaussiane)")
 
 # 4. controllo: scena con l'oggetto, senza oggetto, riempita, da due viste, attorno alla zona
 gruppi = [("con l'oggetto", np.load(SCENA_CON_OGGETTO)), ("senza oggetto", scena), ("riempita", riempita)]
-angoli = np.array([centro - ((centro - p0) @ n) * n + s0 * mezze[0] * assi[:, 0] + s1 * mezze[1] * assi[:, 1]
-                   for s0, s1 in [(1, 1), (1, -1), (-1, -1), (-1, 1), (1, 1)]])
+angoli = np.array([centro - ((centro - p0) @ n) * n + s0 * mezze[0] * assi[:, 0] + s1 * mezze[1] * assi[:, 1] for s0, s1 in [(1, 1), (1, -1), (-1, -1), (-1, 1), (1, 1)]])
 fig, riquadri = plt.subplots(len(VISTE), 3, figsize=(15, 5 * len(VISTE)))
 for riga, vista in zip(riquadri, VISTE):
     cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == vista))

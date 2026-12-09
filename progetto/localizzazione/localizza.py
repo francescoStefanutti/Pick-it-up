@@ -34,7 +34,7 @@ VISTA = "A/00000.png"      # foto di A per il disegno di controllo
 
 cm_per_unita = 100.0       # scena in metri (metro.py)
 scena = np.load(f"export/{SEQ}_scena_gsplat_A_denso.npz")
-scelti = np.load(f"export/{SEQ}_selezione.npy")   # una voce vero/falso per ogni gaussiana della scena: oggi dalla selezione provvisoria, poi dagli script di voto
+scelti = np.load(f"export/{SEQ}_selezione.npy")   # una voce vero/falso per ogni gaussiana della scena: le gaussiane scelte dal voto
 
 # gaussiane dell'oggetto
 xyz = scena["scene_xyz"][scelti]                # centro oggetto
@@ -43,7 +43,7 @@ scale = np.abs(scena["scene_scales"][scelti])   # dimensioni, abs perchè gaussi
 rotq = scena["scene_rotq"][scelti]              # rotazione
 
 # ---------------------------------------------------------------------------------------------
-# A1. pulizia: via le quasi trasparenti, poi (come Ludovica) quelle lontane dalla mediana. 
+# A1. pulizia: via le quasi trasparenti, poi quelle lontane dalla mediana. 
 tieni = opacita >= 0.1                      # tengo solo quelle non trapsarenti               
 mediano = np.median(xyz[tieni], axis=0)     
 d = np.linalg.norm(xyz - mediano, axis=1)
@@ -66,9 +66,6 @@ h = tutte @ su_tel                                                          # al
 r = np.linalg.norm(tutte - np.outer(h, su_tel), axis=1)                     # distanza orizzontale
 cand = scena["scene_xyz"][~scelti & (scena["scene_opacity"][:, 0] > 0.5)                    # le gaussiane del tavolo: non appartengono all'oggetto, non sono semitrasparenti
                           & (np.abs(h - fondo) < 0.5 * (cima - fondo)) & (r < 8 * r_ogg)]   # stanno all'altezza del fondo dell'oggetto, e a una distanza minore di 8 raggi
-# 8 raggi e non 2 (2 dicembre): su un pezzo di tavolo di ~12 cm attorno a un oggetto stretto la normale usciva storta
-# (flacone 5,1 gradi, borraccia 2,5 gradi dalla z del metro) e il riempimento sbagliava strato e altezza; con 8 raggi
-# (~40 cm) l'errore scende sotto 1 grado
 
 # B3. RANSAC: tanti piani per 3 punti a caso; tra quelli quasi orizzontali vince quello con piu' candidati vicini
 tol = 0.03 * max(cima - fondo, 2 * r_ogg)                          # tolleranza per cui un punto è "vicino al piano"
@@ -96,8 +93,7 @@ dispersione_tavolo = np.std((cand[migliori] - p_tavolo) @ normale)  # quanto le 
 # B4. via le gaussiane dell'oggetto che stanno sul tavolo o sotto
 tieni &= (xyz - p_tavolo) @ normale > 2 * tol           # il prodotto scalare mi dice se una gaussiana sta sopra o sotto il tavolo. tengo solo quelle più in alto di due volte la tolleranza
 xyz, opacita, scale, rotq = xyz[tieni], opacita[tieni], scale[tieni], rotq[tieni]     # applico la maschera definitiva e ottengo le gaussiane pulite dell'oggetto
-print(f"{scelti.sum()} gaussiane scelte, {len(xyz)} dopo la pulizia; "
-      f"tavolo: {migliori.sum()} gaussiane, {np.degrees(np.arccos(normale @ su_tel)):.1f} gradi dal 'su' delle telecamere")
+print(f"{scelti.sum()} gaussiane scelte, {len(xyz)} dopo la pulizia; "f"tavolo: {migliori.sum()} gaussiane, {np.degrees(np.arccos(normale @ su_tel)):.1f} gradi dal 'su' delle telecamere")
 
 # ---------------------------------------------------------------------------------------------
 # A2. centro pesato con l'opacita': le gaussiane che si vedono di piu' contano di piu'
@@ -126,9 +122,7 @@ dimensioni = hi - lo                                                        # di
 centro_scatola = centro + assi @ ((lo + hi) / 2)                            # a meta' altezza sopra il tavolo
 
 # ---------------------------------------------------------------------------------------------
-# D. punto di presa: si trova la direzione orizzontale dall’oggetto alla persona, si cammina dal centro dell’oggetto in quella direzione fino al bordo, quel punto sul bordo è il punto di presa.
-# Dal 2 dicembre la presa e' sul lato DESTRO dell'oggetto visto dalla persona (la mano destra lo prende di fianco, piu'
-# naturale che sul lato rivolto alla persona): si cammina nella direzione destra = (persona -> oggetto) x su.
+# D. punto di presa: la presa e' sul lato DESTRO dell'oggetto visto dalla persona. si cammina nella direzione destra = (persona -> oggetto) x su.
 centro_persona = np.load(f"export/{SEQ}_smpl_f000.npz")["articolazioni"][0]     # bacino dell'avatar, da posiziona.py
 verso = centro_persona - centro_scatola                                     # direzione da scatola a persona
 verso -= (verso @ normale) * normale                                        # solo la parte orizzontale

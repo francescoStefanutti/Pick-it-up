@@ -31,24 +31,22 @@ from progetto.comune.colmap_metrico import camera_gsplat, viste_metriche
 from progetto.comune.render_gsplat import gaussians_from_npz, render
 
 SEQ = "stanza2"
-MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto
-MARGINE_TAVOLO_CM = 6.0    # per il piano del tavolo da sostituire (riempi.py) la zona e' piu' larga: nel tavolo vuoto
-                           # (B) il piano e' fatto di gaussiane grandi con il centro anche qualche cm piu' in la', e con
-                           # 3 cm il pezzo incollato era semi-trasparente (si vedeva la macchia sotto; flacone, 2 dicembre)
+MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto. la scatola allargata serve a togliere gaussiane non individuate dal voto
+MARGINE_TAVOLO_CM = 6.0    # zona orizzontale del piano del tavolo da sostituire (riempi.py) 
 N_SIGMA = 2.0              # spessore dello strato del tavolo: N_SIGMA volte il rumore del piano, sopra e sotto
 SOTTO_CM = 3.0             # la zona da riempire scende fin qui sotto la superficie: si sostituisce tutto lo spessore del piano
-MARGINE_NUCLEO_CM = 1.0    # oggetto da trasportare: margine sulla scatola dell'oggetto
-BASE_NUCLEO_CM = 1.5       # ... e altezza minima sopra il tavolo (sotto e' frangia del tavolo, non si trasporta)
+MARGINE_NUCLEO_CM = 1.0    # quanto mi sposto internamente per selezione la scatola dell'oggetto da trasportare
+BASE_NUCLEO_CM = 1.5       # e altezza minima sopra il tavolo (base della scatola da trasportare) (sotto e' frangia del tavolo, non si trasporta)
 VISTE = ["A/00000.png", "A/01439.png"]   # telecamere di controllo (foto di A)
 BIANCO = torch.ones(3, device="cuda") # lo sfondo del rendering
 
 scena = np.load(f"export/{SEQ}_scena_gsplat_A_denso.npz")
-scelti = np.load(f"export/{SEQ}_selezione.npy")               # maschera: oggi la selezione provvisoria, poi quella del voto
+scelti = np.load(f"export/{SEQ}_selezione.npy")               # gaussiane scelte dal voto
 loc = np.load(f"export/{SEQ}_localizzazione.npz")             # dati in uscita da localizzazione, ci dice dimensioni ecc di oggetto e tavolo
 centro, assi, dimensioni = loc["centro_scatola"], loc["assi"], loc["dimensioni"]
-normale, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]
-cm_per_unita = float(loc["cm_per_unita"])
-margine = MARGINE_CM / cm_per_unita                           # in unita' della scena
+normale, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]  # P_tavolo: un punto qualsiasi del piano del tavolo
+cm_per_unita = float(loc["cm_per_unita"])                       # quanti cm vale un'unità della scena, per. In questo caso la scena e' gia' in metri (grazie a conversione di metro), quindi vale 100; si legge da loc per funzionare con qualsiasi scala
+margine = MARGINE_CM / cm_per_unita                             # i 3 cm in metri (0.03), per confrontarli con le posizioni delle gaussiane
 spessore = N_SIGMA * float(loc["dispersione_tavolo"])
 
 # ogni gaussiana rispetto all'oggetto
@@ -61,11 +59,11 @@ impronta = (np.abs(q[:, 0]) <= mezze[0]) & (np.abs(q[:, 1]) <= mezze[1])   # gau
 mezze_tavolo = dimensioni[:2] / 2 + MARGINE_TAVOLO_CM / cm_per_unita     # impronta piu' larga per il piano da sostituire
 impronta_tavolo = (np.abs(q[:, 0]) <= mezze_tavolo[0]) & (np.abs(q[:, 1]) <= mezze_tavolo[1])
 
-a = scelti                                                          # gaussiane scelte dal voto
+a = scelti                                                          # gaussiane scelte dal voto. non quelle che erano rimaste dal filtro fatto in localizzazione. il filtro fatto serviva per calcolare gli assi e altri parametri, non per modificare la maschera che arrivava qua in rimozione
 b = ~scelti & impronta & (h > spessore) & (h < cima)                # gaussiane non scelte dal voto, ma che stanno sopra lo strato del tavolo. gaussiane dell'oggetto ma che non erano state prese dal voto
 tolte = a | b                                                       # le tolgo entrambe
 fondo = -SOTTO_CM / cm_per_unita                                    # fondo della zona da riempire, sotto la superficie del tavolo
-c = ~tolte & impronta_tavolo & (h >= fondo) & (h <= spessore)              # il piano del tavolo sotto l'oggetto, con il suo spessore (la macchia mai vista). Non si tolgono qui, perché altrimenti resterebbe un buco: riempi.py le sostituira'
+c = ~tolte & impronta_tavolo & (h >= fondo) & (h <= spessore)       # il piano del tavolo sotto l'oggetto, con il suo spessore (la macchia mai vista). Non si tolgono qui, perché altrimenti resterebbe un buco: riempi.py le sostituira'
 resta = ~tolte                                                      # quelle che rimangono nella scena
 print(f"margine {MARGINE_CM:.1f} cm (tavolo {MARGINE_TAVOLO_CM:.1f} cm), strato del tavolo +/- {spessore * cm_per_unita:.2f} cm\n"
       f"a. selezionate tolte: {a.sum()}\nb. non selezionate tolte (nella scatola allargata): {b.sum()}\n"

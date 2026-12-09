@@ -26,66 +26,60 @@ from progetto.selezione.proiezione_veloce import proiezione_veloce
 scene = os.path.expanduser(os.environ.get("PACCHETTO", "export/pacchetto_stanza2"))
 cartella_maschere = sys.argv[1]
 file_selezione = sys.argv[2]
-oggetto = sys.argv[3] if len(sys.argv) > 3 else os.path.basename(os.path.normpath(cartella_maschere))
-views = load_views(scene, image_dir="immagini", colmap_dir="colmap", prefisso="A/")
-punti = np.load(f"{scene}/scena.npz")["scene_xyz"]
+oggetto = sys.argv[3] if len(sys.argv) > 3 else os.path.basename(os.path.normpath(cartella_maschere))  
+views = load_views(scene, image_dir="immagini", colmap_dir="colmap", prefisso="A/")     # tutte le camere delle foto di A, con K, R, t, larghezza e altezza.
+punti = np.load(f"{scene}/scena.npz")["scene_xyz"]                                      # i centri di tutte le gaussiane della scena, in metri
 x, y, z = punti[:, 0], punti[:, 1], punti[:, 2]
-scatola = (x > -0.3) & (x < 0.8) & (y > -0.3) & (y < 1.6) & (z > -0.1) & (z < 0.5)
-indici = np.where(scatola)[0]
+scatola = (x > -0.3) & (x < 0.8) & (y > -0.3) & (y < 1.6) & (z > -0.1) & (z < 0.5)      # Si tiene solo una scatola attorno al tavolo. Il tavolo è 49,3 × 129 cm, con origine nello spigolo e z in su. resto della stanza (muri, pavimento) non c'entra con l'oggetto e renderebbe il calcolo lento.
+indici = np.where(scatola)[0]                                                           # le posizioni delle gaussiane tenute nella scena originale. Servono per prendere le righe giuste dalla selezione e dai pesi.
 points = punti[indici]
-nomi = sorted(f for f in os.listdir(cartella_maschere) if f.endswith(".png"))
-valutazione = nomi[::5]
-#mi assicuro che siano tipo booleano
-scelti = np.load(file_selezione)[indici].astype(bool)
-#pesi del voto pesato calcolato con GPU francesco
-pesi = np.load(os.environ.get("PESI", "export/stanza2_pesi_borraccia.npz"))
-totale = (pesi["dentro"] + pesi["fuori"])[indici]
+nomi = sorted(f for f in os.listdir(cartella_maschere) if f.endswith(".png"))           # Tutti i PNG delle maschere, in ordine di nome, cioè in ordine di video.
+valutazione = nomi[::5]                                                                 # una ogni 5, le viste tenute da parte. Sono le stesse che i voti saltano.
+scelti = np.load(file_selezione)[indici].astype(bool)                                   # la selezione ha un valore per ogni gaussiana della scena; con [indici] si tengono solo quelle della scatola. astype(bool) garantisce vero/falso.
+pesi = np.load(os.environ.get("PESI", "export/stanza2_pesi_borraccia.npz"))             # I pesi: quanto una gaussiana contribuisce al colore delle immagini. Di default carica i pesi della borraccia: per un altro oggetto va impostato PESI.
+totale = (pesi["dentro"] + pesi["fuori"])[indici]                                       # per ogni gaussiana, il peso dentro + fuori del voto pesato, cioè quanto colora l'immagine in totale, nella maschera o fuori. Sarà il peso dell'IoU pesato.
 #looppiamo sulle foto di validazione ovvero quelle
 #che non avevamo usato prima
-diz_nome = {os.path.basename(v["name"]): v for v in views}
+diz_nome = {os.path.basename(v["name"]): v for v in views}                              # Un dizionario nome della foto → camera,
 iou = []
 iou_pesato = []
+#looppiamo sulle foto di validazione ovvero quelle che non avevamo usato prima. per ogni vista, proiezione e visibilità
 for nome in valutazione:
-    maschera = np.array(Image.open(os.path.join(cartella_maschere, nome))) > 0
-    if maschera.sum() == 0: continue #check della maschera vuota
-    view = diz_nome[nome]
-    u, v, seen = proiezione_veloce(view["camera"], points, view["width"], view["height"])
-    dati = np.load(f"{scene}/profondita/A/{os.path.splitext(nome)[0]}.npz")
-    profondita = np.where(dati["alpha"] > 0.5, dati["depth"].astype(np.float32), 0)
-    prof = view["camera"].proj(points)[:, 2]
+    maschera = np.array(Image.open(os.path.join(cartella_maschere, nome))) > 0              # Si apre la maschera e si trasforma in vero/falso: bianco = oggetto.
+    if maschera.sum() == 0: continue                                                        # Se la maschera è vuota (l'oggetto non si vede in quella foto) si salta la vista
+    view = diz_nome[nome]                                                                   # Si prende la camera di quella foto.
+    u, v, seen = proiezione_veloce(view["camera"], points, view["width"], view["height"])   # Si proiettano tutti i centri nella foto con P = K[R|t]. seen = 1 se cade davanti alla camera e dentro l'immagine.
+    dati = np.load(f"{scene}/profondita/A/{os.path.splitext(nome)[0]}.npz")             
+    profondita = np.where(dati["alpha"] > 0.5, dati["depth"].astype(np.float32), 0)         # la mappa di profondità disegnata da gsplat per quella foto: per ogni pixel, la distanza della prima superficie. si fida della profondità solo dove il render è abbastanza opaco; altrove la mette a 0
+    prof = view["camera"].proj(points)[:, 2]                                                # la distanza di ogni gaussiana dalla camera, cioè la terza coordinata dopo la proiezione
     #coordinate u , v arrotondate
     righe = np.clip(v.astype(int), 0, view["height"] - 1)
     colonne = np.clip(u.astype(int), 0, view["width"] - 1)
     #tolleranza del 2%
-    visibile = (seen == 1) & (prof <= profondita[righe, colonne] * 1.02)
-    #adesso facciamo confronto, quanti punti ho selezionato vs
-    #quanti effettivamente cadevano dentro la maschera di sam
-    #questo è quello che dice davvero la maschera
-    vero = maschera[righe, colonne][visibile]
-    pred = scelti[visibile]
-    #se l'unione è vuota skip per non dividere per 0
-    union = (pred | vero).sum()
+    visibile = (seen == 1) & (prof <= profondita[righe, colonne] * 1.02)                    # Il test di visibilità, lo stesso del voto con visibilità
+    #adesso facciamo confronto, quanti punti ho selezionato vs quanti effettivamente cadevano dentro la maschera di sam
+    vero = maschera[righe, colonne][visibile]                            # cade nel bianco della maschera di SAM? È la verità.
+    pred = scelti[visibile]                                              # il voto l'ha scelta? È la predizione.
+    union = (pred | vero).sum()                                          # se l'unione è vuota skip per non dividere per 0
     if union == 0:
         continue
-    iou.append((pred & vero).sum() / union)
-    #roba per l'iou pesato
+    iou.append((pred & vero).sum() / union)                              # valutazione normale: intersezione insiemi / unione insiemi
     w = totale[visibile]
     union_w = w[pred | vero].sum()
     if union_w == 0:
         continue
-    iou_pesato.append(w[pred & vero].sum() / union_w)
+    iou_pesato.append(w[pred & vero].sum() / union_w)                     # Stessa formula, ma invece di contare le gaussiane si sommano i loro pesi:
 
-#ora dobbiamo vedere com'è la valutazione contro le effettive misure
-#della scena
-rif = np.load("export/stanza2_riferimento.npz")
-i = list(rif["oggetti"]).index(oggetto)
-vero_centro = rif["centri_oggetti"][i, :2]
+# il confronto con il metro
+rif = np.load("export/stanza2_riferimento.npz")    # Si apre il file delle misure col metro, salvato da metro.py
+i = list(rif["oggetti"]).index(oggetto)            # Si cerca la posizione dell'oggetto nell'elenco: "borraccia" → per esempio i = 1.
+vero_centro = rif["centri_oggetti"][i, :2]         # solo x e y del centro, cioè dove sta sul tavolo.
 vere_dim = rif["dimensioni_oggetti"][i]            # (lato lungo x, lato y, altezza) in metri
-sel = points[scelti]
-centro = np.median(sel[:, :2], axis=0)
-errore_cm = np.linalg.norm(centro - vero_centro) * 100
-alto = np.percentile(sel[:, 2], 99) - np.percentile(sel[:, 2], 1)
-largo_x = np.percentile(sel[:, 0], 99) - np.percentile(sel[:, 0], 1)
+sel = points[scelti]                               # i centri delle gaussiane scelte
+centro = np.median(sel[:, :2], axis=0)             # = mediana di x e y. La mediana non si sposta per qualche gaussiana sparsa, la media sì.
+errore_cm = np.linalg.norm(centro - vero_centro) * 100                      # errore come distanza fra i due centri sul tavolo, × 100 per passare in cm.
+alto = np.percentile(sel[:, 2], 99) - np.percentile(sel[:, 2], 1)           # altezza stimata da gaussiane
+largo_x = np.percentile(sel[:, 0], 99) - np.percentile(sel[:, 0], 1)        # dimensioni stimate
 largo_y = np.percentile(sel[:, 1], 99) - np.percentile(sel[:, 1], 1)
 
 print(f"{os.path.basename(file_selezione)} ({oggetto}): {scelti.sum()} gaussiane scelte")
