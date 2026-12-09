@@ -1,7 +1,7 @@
 # Stato del progetto (1 dicembre 2026)
 
-Documento per **Ludovica e per il suo Claude**: cosa è stato fatto, come gira la catena, cosa manca e dove prendere i
-dati. Per i dettagli: `CLAUDE.md` (contesto completo, scritto per il computer di Francesco: WSL, CUDA 11.7, percorsi
+Documento per **Ludovica**: cosa è stato fatto, come gira la catena, cosa manca e dove prendere i
+dati. Per i dettagli: `CONTESTO.md` (contesto completo, scritto per il computer di Francesco: WSL, CUDA 11.7, percorsi
 suoi) e `NOTE.md` (diario giorno per giorno, la voce più recente è in fondo).
 
 ## In una riga
@@ -10,13 +10,13 @@ Da tre video (stanza con gli oggetti, tavolo vuoto, persona) ricostruiamo la sta
 oggetto, riempiamo il tavolo e l'avatar HUGS lo prende e lo solleva. **La catena gira già fino al video**, con una
 selezione provvisoria dell'oggetto: manca la **selezione 3D vera** (la parte di Ludovica) e la **valutazione**.
 
-## Per Claude (regole del gruppo, valgono anche qui)
+## Regole del gruppo
 
 - Rispondere **in italiano**; prima di modificare un file o installare qualcosa, spiegare in due righe cosa e perché
   e chiedere conferma (all'esame dobbiamo saper spiegare ogni riga).
 - **Mai committare** dati, modelli, `.npz`, `.npy`, `.pth`, video, né file di SMPL/AMASS (licenze). Sono in
   `.gitignore`: non forzarli.
-- **Nei commit e nelle PR niente `Co-Authored-By` né altre attribuzioni a Claude.**
+- **Nei commit e nelle PR niente righe `Co-Authored-By`**: il repository deve risultare solo del gruppo.
 - Script in italiano (docstring, commenti, variabili, messaggi); si lanciano dalla cartella principale con
   `python -m progetto.<cartella>.<script>`; import tra cartelle tipo `from progetto.comune.render_gsplat import render`.
 - Ludovica lavora sul branch **`ludovica-selezione`**, nella cartella `progetto/selezione/`. Non toccare il codice

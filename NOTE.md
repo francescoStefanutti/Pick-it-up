@@ -45,22 +45,22 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 ## 2026-11-11 · Repository GitHub
 - Cosa: repository privato `francescoStefanutti/gaussian-splatting-hugs`; `origin` punta lì, Apple è diventato `upstream`; inviati `progetto` (ramo predefinito) e `main`.
 - Perché: condividere il codice nel gruppo. I dati restano fuori (licenze e dimensioni) e si passano a parte.
-- File toccati: `~/.gitconfig` (`credential.helper` = gestore delle credenziali di Git per Windows), `CLAUDE.md`.
+- File toccati: `~/.gitconfig` (`credential.helper` = gestore delle credenziali di Git per Windows), `CONTESTO.md`.
 - Problemi e soluzioni: nessuno; login dal browser una volta sola. Privato e non fork, perché il fork di un repository pubblico è per forza pubblico.
 - Prossimo passo: invitare la compagna di gruppo come collaboratrice; lei clona con `git clone --recursive`.
 
 ## 2026-11-11 · Commit senza coautore, README e nuova struttura
-- Cosa: tolte le righe `Co-Authored-By: Claude` dai 4 commit già inviati (solo messaggi, codice identico) e invio forzato; nuovo `README.md` in inglese (quello di HUGS ora è `README_HUGS.md`); `progetto/` diventa un pacchetto con una sottocartella per fase.
+- Cosa: tolte le righe `Co-Authored-By` dai 4 commit già inviati (solo messaggi, codice identico) e invio forzato; nuovo `README.md` in inglese (quello di HUGS ora è `README_HUGS.md`); `progetto/` diventa un pacchetto con una sottocartella per fase.
 - Perché: il repository deve risultare solo del gruppo; un README che spieghi il progetto; con due persone che aggiungono codice serve una cartella per parte e funzioni condivise importabili.
-- File toccati: spostati `scripts/export_*.py` → `progetto/esportazione/`, `render_gsplat.py` → `progetto/comune/`, `prepara_pacchetto.py` e `LEGGIMI_pacchetto.md` → `progetto/dati/`; nuovi `__init__.py`, `README.md`; `CLAUDE.md`.
+- File toccati: spostati `scripts/export_*.py` → `progetto/esportazione/`, `render_gsplat.py` → `progetto/comune/`, `prepara_pacchetto.py` e `LEGGIMI_pacchetto.md` → `progetto/dati/`; nuovi `__init__.py`, `README.md`; `CONTESTO.md`.
 - Problemi e soluzioni: `progetto` è sia ramo sia cartella → nei comandi git serve `--`. Si lancia tutto con `python -m` dalla cartella principale.
 - Verifiche: esportazione caricata nell'ambiente `hugs`; rendering ancora a 59,96 dB; pacchetto rigenerato con il LEGGIMI aggiornato.
 - Prossimo passo: invitare la compagna di gruppo e mandarle lo zip; poi selezione 3D.
 
-## 2026-11-13 · CLAUDE.md con la divisione del lavoro
-- Cosa: aggiunte a `CLAUDE.md` le sezioni "Divisione del lavoro e branch" e "Lavoro di Ludovica"; "Compito attuale" ora rimanda a `progetto/localizzazione/COMPITO.md`; corrette le parti superate (branch per argomento con PR, commenti del codice in inglese, opzioni `--frames`/`--step`, Dockerfile di NeuMan, Mac di Ludovica).
+## 2026-11-13 · CONTESTO.md con la divisione del lavoro
+- Cosa: aggiunte a `CONTESTO.md` le sezioni "Divisione del lavoro e branch" e "Lavoro di Ludovica"; "Compito attuale" ora rimanda a `progetto/localizzazione/COMPITO.md`; corrette le parti superate (branch per argomento con PR, commenti del codice in inglese, opzioni `--frames`/`--step`, Dockerfile di NeuMan, Mac di Ludovica).
 - Perché: con due persone su branch diversi il contesto comune deve dire chi fa cosa e qual è il contratto tra la selezione e il resto.
-- File toccati: `CLAUDE.md`, `NOTE.md`; aggiunto `progetto/localizzazione/COMPITO.md`.
+- File toccati: `CONTESTO.md`, `NOTE.md`; aggiunto `progetto/localizzazione/COMPITO.md`.
 - Problemi e soluzioni: nessuno. `--fotogrammi` è ancora citato in `README.md`, nella docstring di `prepara_pacchetto.py` e in `LEGGIMI_pacchetto.md`.
 - Prossimo passo: passo 1 di `COMPITO.md`, selezione provvisoria a scatola.
 
@@ -84,7 +84,7 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 ## 2026-11-14 · IK, gradino 0: come HUGS mette in posa la persona
 - Cosa: letti `hugs/models/hugs_trimlp.py` (`forward`), `hugs/models/modules/smpl_layer.py`, `modules/lbs.py` e `_human`; nessun codice. Decisa la cartella `progetto/trasporto/` (senza `__init__.py`) al posto di `progetto/avatar/`.
 - Perché: base per l'IK del braccio destro.
-- File toccati: `CLAUDE.md` (struttura, scala, compito attuale), `README.md` (struttura); tolto `progetto/avatar/`; aggiunto `progetto/trasporto/COMPITO_IK.md`.
+- File toccati: `CONTESTO.md` (struttura, scala, compito attuale), `README.md` (struttura); tolto `progetto/avatar/`; aggiunto `progetto/trasporto/COMPITO_IK.md`.
 - Risultati: lo scheletro è `trainer.human_gs.smpl` (SMPL neutro). `forward` non restituisce le articolazioni: si ottengono chiamando `smpl(...)`, `joints[0, :24]` (le altre 21 sono viso, piedi, polpastrelli). Ordine: SMPL in metri (`global_orient` ruota attorno al bacino) → × `smpl_scale` → + `transl`; le gaussiane seguono le stesse trasformazioni. `body_pose` = asse-angolo, 69 = 23 × 3, articolazione j in [3(j−1), 3j); il gradiente passa (serve `requires_grad` e niente `no_grad`).
 - Problemi e soluzioni: `smpl_scale` cambia per fotogramma (8,23–9,44): 1 unità ≈ 11,9 cm nel fotogramma 0.
 - Prossimo passo: gradino 1, `progetto/trasporto/articolazioni.py`.
@@ -125,17 +125,17 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
   3. valutazione di entrambi con `python scripts/evaluate.py -o <cartella dell'addestramento>` e confronto di PSNR/SSIM/LPIPS (immagine intera e solo persona) tra loro e con il modello pre-addestrato (26,0 / 0,92 / 0,07 e 18,8 / 0,76 / 0,15); per le metriche "solo persona" usare le stesse maschere per i due modelli.
 
 ## 2026-11-15 · Script in italiano e regola sulla lingua
-- Cosa: `articolazioni.py` e `ik.py` tradotti in italiano (docstring, commenti, variabili, stampe), `np.savez` di `ik.py` spostato subito dopo il calcolo di `J1`; `localizza.py` con commenti più estesi e la variabile `centro_persona`. In `CLAUDE.md` la regola nuova: script in italiano, nomi dei campi dei `.npz` in inglese.
+- Cosa: `articolazioni.py` e `ik.py` tradotti in italiano (docstring, commenti, variabili, stampe), `np.savez` di `ik.py` spostato subito dopo il calcolo di `J1`; `localizza.py` con commenti più estesi e la variabile `centro_persona`. In `CONTESTO.md` la regola nuova: script in italiano, nomi dei campi dei `.npz` in inglese.
 - Perché: poter spiegare ogni riga all'esame.
-- File toccati: `progetto/trasporto/articolazioni.py`, `progetto/trasporto/ik.py`, `progetto/localizzazione/localizza.py`, `CLAUDE.md`.
+- File toccati: `progetto/trasporto/articolazioni.py`, `progetto/trasporto/ik.py`, `progetto/localizzazione/localizza.py`, `CONTESTO.md`.
 - Problemi e soluzioni: la modifica a `localizza.py` era stata fatta nella worktree `~/ml-hugs-conversione` (branch `conversione`, dove `FOTO = 0`): portata su `trasporto` tenendo `FOTO = 56`. Rilanciati i tre script: `lab_smpl_f056.npz`, `lab_localizzazione.npz` e `lab_ik_f056.npz` identici ai precedenti (differenza 0 in ogni campo); mano ancora a 4,3 cm dal bersaglio.
 - Da decidere: i campi salvati da `localizza.py` (`centro`, `punto_presa`, `normale_tavolo`, …) sono in italiano, contro la regola nuova; rinominarli vuol dire cambiare anche la lettura in `ik.py`.
 - Prossimo passo: gradino 2b, gaussiane nella posa dell'IK e rendering.
 
 ## 2026-11-15 · Campi in italiano nei .npz dell'IK
-- Cosa: regola sulla lingua aggiornata in `CLAUDE.md` (script interamente in italiano, anche i campi dei `.npz` che scriviamo e leggiamo solo noi; in inglese restano i campi letti da HUGS o dagli script comuni: `4d_humans/`, `human_*`, `scene_*`, `cam_*`). In `articolazioni.py` e `ik.py` i campi salvati diventano `articolazioni`, `orientamento`, `posa`, `forma`, `spostamento`, `scala`, `fotogramma`, `bersaglio`, `spostamento_avatar`; in `ik.py` la variabile `avvicinamento` diventa `spostamento_avatar`. I campi di `localizza.py` restano in italiano come sono.
+- Cosa: regola sulla lingua aggiornata in `CONTESTO.md` (script interamente in italiano, anche i campi dei `.npz` che scriviamo e leggiamo solo noi; in inglese restano i campi letti da HUGS o dagli script comuni: `4d_humans/`, `human_*`, `scene_*`, `cam_*`). In `articolazioni.py` e `ik.py` i campi salvati diventano `articolazioni`, `orientamento`, `posa`, `forma`, `spostamento`, `scala`, `fotogramma`, `bersaglio`, `spostamento_avatar`; in `ik.py` la variabile `avvicinamento` diventa `spostamento_avatar`. I campi di `localizza.py` restano in italiano come sono.
 - Perché: un'unica lingua nei nostri script e nei file che si passano.
-- File toccati: `CLAUDE.md`, `progetto/trasporto/articolazioni.py`, `progetto/trasporto/ik.py`. Nella worktree `conversione` ripristinati con `git restore` `localizza.py` e `__init__.py`.
+- File toccati: `CONTESTO.md`, `progetto/trasporto/articolazioni.py`, `progetto/trasporto/ik.py`. Nella worktree `conversione` ripristinati con `git restore` `localizza.py` e `__init__.py`.
 - Problemi e soluzioni: nessuno. Rilanciati i due script: `lab_smpl_f056.npz` e `lab_ik_f056.npz` hanno gli stessi valori di prima (differenza 0 campo per campo); mano a 4,3 cm.
 - Prossimo passo: gradino 2b (`presa.py`, `disegna_presa.py`).
 
@@ -267,7 +267,7 @@ Prese con il metro sul tavolo della scena `stanza` (video principale e tavolo vu
   persona del fotogramma 120) e `rendering_caps` (orbita di ~17 cm attorno al fotogramma 120).
 - Perché: HUGS crea sempre il dataset di animazione e conosce solo le sei sequenze di NeuMan; i fotogrammi 74–84
   hanno SMPL nel posto sbagliato.
-- File toccati: `progetto/neuman/neuman_a_hugs.py`, `hugs/datasets/neuman.py` (modifica a HUGS, in `CLAUDE.md`).
+- File toccati: `progetto/neuman/neuman_a_hugs.py`, `hugs/datasets/neuman.py` (modifica a HUGS, in `CONTESTO.md`).
 - Problemi e soluzioni: rilanciando `neuman_a_hugs.py`, siccome `4d_humans/` esisteva già, ha scritto in
   `4d_humans_neuman/` (regola pensata per `lab`): file identici, spostato `excluded_frames.txt` e cancellata la copia.
 - Prossimo passo: ambiente `hugs` sulla VM, prova corta, addestramento completo.
@@ -550,7 +550,7 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Regole: la VM non si spegne mai da sola (decisione del gruppo); ogni passo riprova da solo e la catena va avanti
   anche se un passo fallisce (elenco in `~/log_persona/falliti.txt`); HUGS riuscito se c'è il checkpoint finale.
 - File toccati: HUGS `hugs/datasets/neuman.py` (rami `persona`) e `hugs/trainer/gs_trainer.py` (salva anche le pose
-  per fotogramma, `pose_NNNNNN.pth`), annotati in `CLAUDE.md` (correzioni 7 e 8).
+  per fotogramma, `pose_NNNNNN.pth`), annotati in `CONTESTO.md` (correzioni 7 e 8).
 - Prossimo passo: caricare il video C nel bucket; controllare scala, render di validazione e pose.
 
 ## 2026-11-25 · Persona: scala unica e controllo delle sagome
@@ -563,7 +563,7 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
   Il "gruppo buono" di NeuMan (mediana 1,65) dipendeva dallo stesso piano sbagliato: non usato.
 - Controllo: `progetto/persona/controlla_sagome.py`: IoU sagoma SMPL–maschera mediana 0,785, minimo 0,64 → nessun
   fotogramma sotto 0,6; lati: fronte 89, fianco sinistro 57, destro 54, spalle 51 (la telecamera fa due giri).
-- HUGS: `validate` calcola anche il PSNR dentro la maschera (correzione 9 in `CLAUDE.md`).
+- HUGS: `validate` calcola anche il PSNR dentro la maschera (correzione 9 in `CONTESTO.md`).
 - Problemi e soluzioni: `cv2.fillPoly` con tutti i triangoli insieme lascia buchi (pari-dispari): un triangolo alla volta.
 - Prossimo passo: rilanciare HUGS con la nuova conversione.
 
@@ -682,11 +682,11 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Prossimo passo: rilanciare `SEQ=stanza2 riempi.py` (non ancora fatto) e controllare la base della borraccia.
 
 ## 2026-11-26 · Documento di stato per Ludovica
-- Cosa: `progetto/STATO.md`, per Ludovica e il suo Claude: regole del gruppo, come prendere il codice (branch
+- Cosa: `progetto/STATO.md`, per Ludovica: regole del gruppo, come prendere il codice (branch
   `rimozione`), catena di stanza2 passo per passo, risultati, contratto della selezione (`export/stanza2_selezione.npy`
-  sulle gaussiane di A_denso), dati da passarle a parte, cose che restano. Rimando in cima a `CLAUDE.md`.
+  sulle gaussiane di A_denso), dati da passarle a parte, cose che restano. Rimando in cima a `CONTESTO.md`.
 - Perché: Ludovica riprende a lavorare sulla selezione 3D di stanza2.
-- File toccati: `progetto/STATO.md`, `CLAUDE.md`, NOTE.md.
+- File toccati: `progetto/STATO.md`, `CONTESTO.md`, NOTE.md.
 - Prossimo passo: passarle i dati (immagini di A, telecamere in metri, A_denso) e decidere come darle le profondità
   (gsplat non gira sul Mac).
 
@@ -733,7 +733,7 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Perché: un clic deve bastare per arrivare al video; la mano bucava il tavolo di 9 cm.
 - File toccati: `progetto/clicca_e_anima.sh`, `selezione/{maschere,voto,voto_visibilita,voto_pesato}.py`,
   `trasporto/{posiziona,sequenza,video}.py`, `localizzazione/localizza.py`, `rimozione/rimuovi.py`,
-  `riempimento/riempi.py`, CLAUDE.md; tolti gli script vecchi di Ludovica su `counter`.
+  `riempimento/riempi.py`, CONTESTO.md; tolti gli script vecchi di Ludovica su `counter`.
 - Problemi e soluzioni: primo clic sul muro → voto vuoto e crash di posiziona: conferma della maschera e controllo
   nello script. Oltre ~40° di rotazione compare una macchia sul pavimento: arco di 35°.
 - Prossimo passo: scatto della mano al contatto; valutazione dei tre voti con gli script di Ludovica.
@@ -782,3 +782,13 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
   pesato 0,687 / 0,900 / 0,7 cm (prima 0,307 / 0,390); altezza 9,4 / 8,9 / 10,9 cm (metro 8,6).
   Vecchie maschere in `maschere/scatola_vecchia`. File comuni `export/stanza2_selezione_*.npy` = borraccia.
 - Prossimo passo: dire a Ludovica della modifica a `maschere.py`; tabella dei tre oggetti nella relazione.
+
+## 2026-12-09 · README aggiornato e file di contesto rinominato
+- Cosa: `README.md` (inglese) riscritto per stanza2: dati (video A, B, C), catena, risultati (scena, tabella dei tre
+  voti sui tre oggetti), struttura di `progetto/`, tre ambienti, uso di `clicca_e_anima.sh`, cosa manca.
+  Il file di contesto ora si chiama `CONTESTO.md`; tolti dai file del repository i riferimenti all'assistente (il file
+  locale che rimanda a `CONTESTO.md` e' escluso solo in `.git/info/exclude`, non in `.gitignore`).
+- Perché: il README era fermo a lab (export da HUGS, stato di novembre); il repository deve risultare solo del gruppo.
+- File toccati: README.md, CONTESTO.md, NOTE.md, `progetto/STATO.md`, `progetto/trasporto/COMPITO_IK.md`.
+- Problemi e soluzioni: i commit vecchi contengono ancora il nome vecchio del file; deciso di non riscrivere la cronologia.
+- Prossimo passo: valutazione della rimozione (PSNR/SSIM/LPIPS contro B), poi aggiornare lo stato nel README.

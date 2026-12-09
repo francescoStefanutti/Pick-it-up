@@ -1,4 +1,4 @@
-# Contesto per Claude Code
+# Contesto del progetto
 
 > Se lavori con Ludovica (Mac), leggi prima `progetto/STATO.md`: stato aggiornato, la sua parte e i dati che servono.
 > Il resto di questo file descrive il computer di Francesco (WSL, CUDA 11.7).
@@ -55,9 +55,8 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
   lavoro e branch"). Attenzione: c'è anche la cartella `progetto/`, nei comandi git usare `--` se serve.
 - `data/`, `output/`, `export/`, `*.pth`, `*.npz`, `*.mp4`, `*.bak` sono in `.gitignore`.
   **Mai committare** dati, modelli o file di SMPL e AMASS: le loro licenze vietano la ridistribuzione.
-- **Nei commit e nelle PR niente righe `Co-Authored-By` o altre attribuzioni a Claude**: il repository deve risultare
-  solo del gruppo.
-- `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Note (`CLAUDE.md`, `NOTE.md`,
+- **Nei commit e nelle PR niente righe `Co-Authored-By`**: il repository deve risultare solo del gruppo.
+- `README.md` è il nostro, **in inglese**; quello originale di HUGS è `README_HUGS.md`. Note (`CONTESTO.md`, `NOTE.md`,
   `COMPITO.md`) in italiano.
 - **Lingua degli script (dal 15 novembre):** gli script di Francesco sono **interamente in italiano**: docstring, commenti,
   nomi delle variabili, messaggi stampati e anche i nomi dei campi nei `.npz` che scrivono e leggono solo loro (per esempio
@@ -286,4 +285,4 @@ In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPI
   - Prossimo passo: ...
   ```
 
-  Tieni le voci brevi (5-10 righe). Se cambia qualcosa di stabile (ambiente, correzioni, formato dei file), aggiorna anche questo `CLAUDE.md`.
+  Tieni le voci brevi (5-10 righe). Se cambia qualcosa di stabile (ambiente, correzioni, formato dei file), aggiorna anche questo `CONTESTO.md`.

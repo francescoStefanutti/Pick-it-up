@@ -1,6 +1,6 @@
 # Compito: IK del braccio (branch `trasporto`)
 
-Valgono le regole di `CLAUDE.md`. In più, per questo compito:
+Valgono le regole di `CONTESTO.md`. In più, per questo compito:
 - **un gradino alla volta**: alla fine di ognuno ti fermi, mi spieghi cosa hai fatto e aspetti che io lo provi;
 - **script lineari** come `progetto/localizzazione/localizza.py`: dall'alto in basso, costanti in cima,
   funzioni solo se indispensabili, niente argparse, niente controlli superflui, circa 100 righe al massimo;
