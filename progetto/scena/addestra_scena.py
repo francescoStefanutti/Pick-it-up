@@ -35,7 +35,6 @@ Uso (ambiente cv, dalla cartella ml-hugs; sulla VM con gli script di progetto/vm
     CARTELLA=B VARIANTE=_denso python -m progetto.scena.addestra_scena    # B, il tavolo vuoto
     PASSI=1000 python -m progetto.scena.addestra_scena                    # prova breve (memoria e tempo)
 """
-import math
 import os
 import random
 import time

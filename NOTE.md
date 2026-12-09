@@ -802,3 +802,13 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Controllo: nessun file del progetto importa i due tolti (`git grep`); tutti gli script fuori da `vm/` compilano.
 - File toccati: i due tolti, `progetto/dati/pacchetto_stanza2.py`, STATO.md, LEGGIMI_stanza2.md, CONTESTO.md, NOTE.md.
 - Prossimo passo: valutazione della rimozione; avatar dal nuovo video C sulla VM.
+
+## 2026-12-09 · Ultimi ritocchi e prova finale della catena
+- Cosa: tolto `import math` inutile da `addestra_scena.py`; `valutazione.py` prende per default i pesi dell'oggetto
+  valutato (`export/stanza2_pesi_<oggetto>.npz`, prima sempre quelli della borraccia); STATO.md: elenco giusto delle
+  funzioni di `render_gsplat.py`. `camera_from_npz` resta: la usano due script di controllo in `progetto/vm/`.
+- Controllo: valutazione sui tre oggetti senza `PESI=`, stessi numeri; `MASCHERE_PRONTE=1 bash progetto/clicca_e_anima.sh
+  borraccia` completa senza errori (31.091 gaussiane dopo la pulizia, mano al contatto a 0,0 cm, video di 4 s).
+  I file della catena in export/ ora sono della borraccia.
+- File toccati: `progetto/scena/addestra_scena.py`, `progetto/selezione/valutazione.py`, `progetto/STATO.md`, NOTE.md.
+- Prossimo passo: PR di `pulizia` verso `progetto`; valutazione della rimozione.

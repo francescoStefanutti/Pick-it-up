@@ -79,8 +79,8 @@ di `lab` sono stati tolti (si recuperano dall'etichetta git `prima-pulizia`). Og
 d'ambiente, per esempio `python -m progetto.rimozione.rimuovi`. Restano per ora `progetto/persona/` e
 `progetto/neuman/`: servono se rifacciamo l'avatar dal video C.
 
-Funzioni comuni (`progetto/comune/`): `render_gsplat.py` (`load_npz`, `gaussians_from_npz`, `render` → colore,
-profondità attesa, alpha), `colmap_metrico.py` (`viste_metriche("A/")` → lista di (nome, K, R, t),
+Funzioni comuni (`progetto/comune/`): `render_gsplat.py` (`gaussians_from_npz`, `covariances`, `render` → colore,
+profondità attesa, alpha; `camera_from_npz` per gli script di controllo della VM), `colmap_metrico.py` (`viste_metriche("A/")` → lista di (nome, K, R, t),
 `camera_gsplat(K, R, t)`, `proietta`), `armoniche.py` (rotazione delle armoniche sferiche).
 
 ### Le cartelle del codice (`progetto/`)
