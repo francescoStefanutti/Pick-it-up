@@ -761,3 +761,24 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Provate e scartate: IK che parte ogni volta dallo slerp (salti fino a 18 cm), termine di continuita' (poco utile).
 - File toccati: `progetto/trasporto/sequenza.py`, NOTE.md.
 - Prossimo passo: controllare il video; valutazione su scatola e flacone.
+
+## 2026-12-08 · Valutazione dei tre voti su scatola e flacone, secondo clic in maschere.py
+- Cosa: tre voti + `valutazione.py` sulla scatola, senza cambiare script; uscite rinominate `export/stanza2_selezione_<voto>_<oggetto>.npy`
+  (copiate anche quelle della borraccia), i file comuni rimessi alla borraccia.
+- Primo tentativo, scatola (15 viste tenute da parte, IoU punti / IoU pesato / centro): voto 0,964 / 0,907 / 0,6 cm;
+  visibilita' 0,963 / 0,906 / 0,6 cm; pesato 0,307 / 0,390 / 0,7 cm. Altezza 9,0 / 8,9 / 11,3 cm (metro 8,6).
+- Problemi: le maschere di SAM della scatola sono vuote in 32 viste su 102 (01448-02680) anche dove la scatola si
+  vede: il voto pesato somma tutto quel peso in "fuori" e scarta mezza scatola; i voti con soglia al 50% reggono.
+  `data/stanza2/maschere/flacone` contiene in realta' la scatola (stessa maschera in 00000): valutazione del flacone tolta.
+- File toccati: NOTE.md, `progetto/selezione/maschere.py`.
+- Flacone rifatto (clic su A/00000 a u=306, v=936; maschere vuote in 15 viste, dove il flacone e' fuori campo o
+  coperto): 18 viste, voto 0,876 / 0,794 / 1,9 cm; visibilita' 0,878 / 0,794 / 1,9 cm; pesato 0,627 / 0,772 / 1,9 cm;
+  altezza 22,0 / 21,9 / 22,2 cm (metro 22,3). Vecchie maschere in `maschere/flacone_sbagliata`.
+- Scatola con un nuovo clic: di nuovo vuote le stesse 32 viste (SAM 2 la perde, non dipende dal clic).
+- Causa: la scatola esce dall'inquadratura in A/01448 e quando rientra (A/01766) SAM 2 tiny non la riprende.
+  `maschere.py`: nuova variabile facoltativa `SECONDO_CLIC=<foto di A>`, secondo clic che si aggiunge al primo
+  (senza, lo script e' come prima). Con `SECONDO_CLIC=02087`: vuote 17 viste, tutte con la scatola fuori campo.
+- Scatola con le nuove maschere (18 viste): voto 0,960 / 0,906 / 0,7 cm; visibilita' 0,963 / 0,910 / 0,6 cm;
+  pesato 0,687 / 0,900 / 0,7 cm (prima 0,307 / 0,390); altezza 9,4 / 8,9 / 10,9 cm (metro 8,6).
+  Vecchie maschere in `maschere/scatola_vecchia`. File comuni `export/stanza2_selezione_*.npy` = borraccia.
+- Prossimo passo: dire a Ludovica della modifica a `maschere.py`; tabella dei tre oggetti nella relazione.

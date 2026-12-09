@@ -30,7 +30,7 @@ def prepara_frames(cartella_foto, cartella_frames, passo=1):
     return nomi
 
 
-def clicca_e_conferma(predictor, state, percorso):
+def clicca_e_conferma(predictor, state, percorso, frame_idx=0):
     """Finestra sulla prima foto: clic sull'oggetto, SAM 2 mostra subito la maschera di quella foto (in rosso).
     Invio = va bene; un altro clic = riprova. Per oggetti piccoli: lente della barra in alto per ingrandire, poi
     ridisattivarla (i clic con la lente attiva non contano)."""
@@ -44,9 +44,11 @@ def clicca_e_conferma(predictor, state, percorso):
         if evento.inaxes is not ax or evento.button != 1 or fig.canvas.toolbar.mode:
             return
         u, v = evento.xdata, evento.ydata
-        predictor.reset_state(state)                    # dimentica il clic precedente
+        if frame_idx == 0:
+            predictor.reset_state(state)                # dimentica il clic precedente
+        # su un'altra foto il nuovo clic sostituisce solo quello della stessa foto (clear_old_points), il primo resta
         _, _, logits = predictor.add_new_points_or_box(
-            inference_state=state, frame_idx=0, obj_id=1,
+            inference_state=state, frame_idx=frame_idx, obj_id=1,
             points=np.array([[u, v]], dtype=np.float32), labels=np.array([1], dtype=np.int32))
         maschera = (logits[0, 0] > 0).cpu().numpy()
         for immagine in ax.images[1:]:                  # toglie la maschera disegnata prima
@@ -73,13 +75,17 @@ def clicca_e_conferma(predictor, state, percorso):
     return scelta["punto"]
 
 
-def calcola_maschere(cartella_frames, nomi, cartella_maschere, device="mps"):
+def calcola_maschere(cartella_frames, nomi, cartella_maschere, device="mps", secondo=None):
     predictor = SAM2VideoPredictor.from_pretrained("facebook/sam2.1-hiera-tiny", device=device)
 
     with torch.inference_mode():
         state = predictor.init_state(video_path=cartella_frames)
         u, v = clicca_e_conferma(predictor, state, f"{cartella_frames}/00000.jpg")
         print(f"clic: u={u:.0f}, v={v:.0f}")
+        if secondo:                                     # secondo clic dove l'oggetto rientra dopo essere uscito
+            i = nomi.index(secondo + ".png")             # SAM 2 da solo non lo ritrova piu'
+            u, v = clicca_e_conferma(predictor, state, f"{cartella_frames}/{i:05d}.jpg", frame_idx=i)
+            print(f"secondo clic su {secondo}: u={u:.0f}, v={v:.0f}")
         shutil.rmtree(cartella_maschere, ignore_errors=True)
         os.makedirs(cartella_maschere)
         for frame_idx, _, logits in predictor.propagate_in_video(state):
@@ -93,11 +99,14 @@ def calcola_maschere(cartella_frames, nomi, cartella_maschere, device="mps"):
 #     sul PC:   DISPOSITIVO=cuda OGGETTO=borraccia python -m progetto.selezione.maschere   (ambiente sam2)
 # Si clicca sulla prima foto di A (00000), la stessa vista con cui comincia il video (progetto/trasporto/video.py).
 # Le maschere vanno in data/stanza2/maschere/<OGGETTO>/, dove le leggono i tre voti.
+# SECONDO_CLIC=<foto di A, es. 02087> (facoltativo): secondo clic su quella foto, per un oggetto che esce
+# dall'inquadratura e rientra (la scatola: SAM 2 la perde da 01448 in poi).
 PACCHETTO = os.path.expanduser(os.environ.get("PACCHETTO", "export/pacchetto_stanza2"))
 OGGETTO = os.environ.get("OGGETTO", "borraccia")
+SECONDO_CLIC = os.environ.get("SECONDO_CLIC")
 DISPOSITIVO = os.environ.get("DISPOSITIVO", "mps")      # "mps" sul Mac, "cuda" sul PC con la GPU NVIDIA
 cartella_foto = f"{PACCHETTO}/immagini/A"
 cartella_frames = f"data/stanza2/maschere/frames_{OGGETTO}"      # copie temporanee in jpg per SAM 2
 
 nomi = prepara_frames(cartella_foto, cartella_frames, passo=4)
-calcola_maschere(cartella_frames, nomi, f"data/stanza2/maschere/{OGGETTO}", device=DISPOSITIVO)
+calcola_maschere(cartella_frames, nomi, f"data/stanza2/maschere/{OGGETTO}", device=DISPOSITIVO, secondo=SECONDO_CLIC)
