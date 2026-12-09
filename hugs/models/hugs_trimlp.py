@@ -687,7 +687,7 @@ class HUGS_TRIMLP:
         if hasattr(self, 'betas') and self.betas.requires_grad:
             params.append({'params': self.betas, 'lr': cfg.smpl_betas, 'name': 'betas'})
             
-        if hasattr(self, 'transl') and self.betas.requires_grad:
+        if hasattr(self, 'transl') and self.transl.requires_grad:   # modifica del gruppo: era self.betas.requires_grad
             params.append({'params': self.transl, 'lr': cfg.smpl_trans, 'name': 'transl'})
         
         self.non_densify_params_keys = [
@@ -867,6 +867,13 @@ class HUGS_TRIMLP:
         if self.get_xyz.shape[0] <= max_n_gs:
             self.densify_and_clone(grads, max_grad, extent)
             self.densify_and_split(grads, max_grad, extent)
+        else:
+            # correzione 10 (progetto): sopra il limite non si densifica, quindi densification_postfix non azzera le
+            # statistiche; max_radii2D cresceva per sempre e la potatura "raggio > 20 px" toglieva quasi tutto
+            # (527.6K -> 19.0K al passo 12000). Si azzerano come fa densification_postfix sotto il limite.
+            self.xyz_gradient_accum.zero_()
+            self.denom.zero_()
+            self.max_radii2D.zero_()
 
         prune_mask = (self.opacity_tmp < min_opacity).squeeze()
         if max_screen_size:
