@@ -1,7 +1,7 @@
 # Pacchetto per la selezione 3D su stanza2
 
 Fatto da `progetto/dati/pacchetto_stanza2.py`. Contesto del progetto in `progetto/STATO.md` del repository (branch
-`rimozione`).
+`progetto`).
 
 ## Contenuto
 
@@ -12,7 +12,6 @@ Fatto da `progetto/dati/pacchetto_stanza2.py`. Contesto del progetto in `progett
 | `colmap/` | `cameras.txt`, `images.txt`, `points3D.txt` in formato testo di COLMAP, **in metri** |
 | `profondita/A/NNNNN.npz` | `depth` e `alpha` (H, W) float16 della scena vista da quella telecamera |
 | `riferimento.npz` | misure col metro (angoli del tavolo, centri degli oggetti) |
-| `selezione_provvisoria.npy` | selezione provvisoria della borraccia (cilindro attorno al centro misurato), per confronto |
 
 ## Convenzioni
 
@@ -32,7 +31,8 @@ Fatto da `progetto/dati/pacchetto_stanza2.py`. Contesto del progetto in `progett
 - La scena contiene gaussiane enormi e lontane (sfondo): conviene limitarsi a quelle vicino al tavolo
   (per esempio |x|, |y| entro qualche metro, z tra −0,8 e 1).
 
-## Cosa consegnare
+## Cosa produce la selezione
 
 Un array booleano `.npy` lungo quanto `scene_xyz` (6.597.730), `True` per le gaussiane dell'oggetto, stesso ordine.
-Nella catena va in `export/stanza2_selezione.npy` e lo leggono `localizza.py` e `rimuovi.py`.
+Ogni voto lo salva in `export/stanza2_selezione_<voto>.npy`; la catena copia quello del voto con visibilita' in
+`export/stanza2_selezione.npy`, che leggono `localizza.py` e `rimuovi.py`.

@@ -792,3 +792,13 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - File toccati: README.md, CONTESTO.md, NOTE.md, `progetto/STATO.md`, `progetto/trasporto/COMPITO_IK.md`.
 - Problemi e soluzioni: i commit vecchi contengono ancora il nome vecchio del file; deciso di non riscrivere la cronologia.
 - Prossimo passo: valutazione della rimozione (PSNR/SSIM/LPIPS contro B), poi aggiornare lo stato nel README.
+
+## 2026-12-09 · Fine della pulizia
+- Cosa: tolti `progetto/localizzazione/selezione_metro.py` (selezione provvisoria a cilindro, superata dal voto) e
+  `progetto/trasporto/COMPITO_IK.md` (consegna dell'IK su lab, ora dentro `sequenza.py`); il pacchetto non copia piu'
+  `selezione_provvisoria.npy`. Aggiornati `progetto/STATO.md` (stato al 9 dicembre, tabella dei tre voti, cosa resta),
+  `progetto/dati/LEGGIMI_stanza2.md` e `CONTESTO.md` (contratto su stanza2, lavoro di Ludovica, compito attuale).
+- Perché: restavano file e testi della vecchia pipeline. `selezione/__init__.py` era gia' sparito.
+- Controllo: nessun file del progetto importa i due tolti (`git grep`); tutti gli script fuori da `vm/` compilano.
+- File toccati: i due tolti, `progetto/dati/pacchetto_stanza2.py`, STATO.md, LEGGIMI_stanza2.md, CONTESTO.md, NOTE.md.
+- Prossimo passo: valutazione della rimozione; avatar dal nuovo video C sulla VM.
