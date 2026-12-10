@@ -91,7 +91,7 @@ def scegli_persona(risultati, romp_output_dir, file):
     return risultati[scelta]
 
 
-def trova_pavimento(scene, pcd, n_piani=8, max_gradi=15, min_punti=100):
+def trova_pavimento(scene, pcd, n_piani=12, max_gradi=15, min_punti=40):
     """Piano del pavimento: il piu' basso tra i piani orizzontali trovati da RANSAC.
     Si estraggono n_piani piani uno dopo l'altro (stessa chiamata dell'originale, togliendo ogni volta i punti
     del piano trovato); orizzontale = normale entro max_gradi dal "giu'", cioe' dalla direzione verso il basso

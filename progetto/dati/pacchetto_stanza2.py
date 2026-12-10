@@ -9,7 +9,6 @@ al voto con visibilita' e al voto pesato). Scrive export/pacchetto_stanza2/ e ex
     colmap/                         cameras.txt, images.txt, points3D.txt in metri (formato testo di COLMAP)
     profondita/A/NNNNN.npz          depth (profondita' attesa lungo l'asse della telecamera, m) e alpha, float16
     riferimento.npz                 misure col metro (metro.py)
-    selezione_provvisoria.npy       cilindro attorno alla borraccia (selezione_metro.py), per confronto
     LEGGIMI.md                      contenuto e convenzioni (copia di progetto/dati/LEGGIMI_stanza2.md)
 
 Uso (ambiente cv, dalla cartella ml-hugs; profondita' sulla GPU, ~406 viste):
@@ -42,7 +41,6 @@ print(f"scena: {len(leggera['scene_xyz'])} gaussiane -> {USCITA}/scena.npz")
 for f in ["cameras.txt", "images.txt", "points3D.txt"]:
     shutil.copy(f"{COLMAP}/{f}", f"{USCITA}/colmap/{f}")
 shutil.copy("export/stanza2_riferimento.npz", f"{USCITA}/riferimento.npz")
-shutil.copy("export/stanza2_selezione.npy", f"{USCITA}/selezione_provvisoria.npy")
 shutil.copy("progetto/dati/LEGGIMI_stanza2.md", f"{USCITA}/LEGGIMI.md")
 
 # profondita' e opacita' della scena da ogni vista di A

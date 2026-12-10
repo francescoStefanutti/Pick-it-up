@@ -36,7 +36,7 @@ points = punti[indici]
 nomi = sorted(f for f in os.listdir(cartella_maschere) if f.endswith(".png"))           # Tutti i PNG delle maschere, in ordine di nome, cioè in ordine di video.
 valutazione = nomi[::5]                                                                 # una ogni 5, le viste tenute da parte. Sono le stesse che i voti saltano.
 scelti = np.load(file_selezione)[indici].astype(bool)                                   # la selezione ha un valore per ogni gaussiana della scena; con [indici] si tengono solo quelle della scatola. astype(bool) garantisce vero/falso.
-pesi = np.load(os.environ.get("PESI", "export/stanza2_pesi_borraccia.npz"))             # I pesi: quanto una gaussiana contribuisce al colore delle immagini. Di default carica i pesi della borraccia: per un altro oggetto va impostato PESI.
+pesi = np.load(os.environ.get("PESI", f"export/stanza2_pesi_{oggetto}.npz"))             # I pesi: quanto una gaussiana contribuisce al colore delle immagini. Di default quelli dell'oggetto (scritti da voto_pesato.py); PESI= per un altro file.
 totale = (pesi["dentro"] + pesi["fuori"])[indici]                                       # per ogni gaussiana, il peso dentro + fuori del voto pesato, cioè quanto colora l'immagine in totale, nella maschera o fuori. Sarà il peso dell'IoU pesato.
 #looppiamo sulle foto di validazione ovvero quelle
 #che non avevamo usato prima

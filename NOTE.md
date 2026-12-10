@@ -792,3 +792,46 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - File toccati: README.md, CONTESTO.md, NOTE.md, `progetto/STATO.md`, `progetto/trasporto/COMPITO_IK.md`.
 - Problemi e soluzioni: i commit vecchi contengono ancora il nome vecchio del file; deciso di non riscrivere la cronologia.
 - Prossimo passo: valutazione della rimozione (PSNR/SSIM/LPIPS contro B), poi aggiornare lo stato nel README.
+
+## 2026-12-09 · Fine della pulizia
+- Cosa: tolti `progetto/localizzazione/selezione_metro.py` (selezione provvisoria a cilindro, superata dal voto) e
+  `progetto/trasporto/COMPITO_IK.md` (consegna dell'IK su lab, ora dentro `sequenza.py`); il pacchetto non copia piu'
+  `selezione_provvisoria.npy`. Aggiornati `progetto/STATO.md` (stato al 9 dicembre, tabella dei tre voti, cosa resta),
+  `progetto/dati/LEGGIMI_stanza2.md` e `CONTESTO.md` (contratto su stanza2, lavoro di Ludovica, compito attuale).
+- Perché: restavano file e testi della vecchia pipeline. `selezione/__init__.py` era gia' sparito.
+- Controllo: nessun file del progetto importa i due tolti (`git grep`); tutti gli script fuori da `vm/` compilano.
+- File toccati: i due tolti, `progetto/dati/pacchetto_stanza2.py`, STATO.md, LEGGIMI_stanza2.md, CONTESTO.md, NOTE.md.
+- Prossimo passo: valutazione della rimozione; avatar dal nuovo video C sulla VM.
+
+## 2026-12-09 · Ultimi ritocchi e prova finale della catena
+- Cosa: tolto `import math` inutile da `addestra_scena.py`; `valutazione.py` prende per default i pesi dell'oggetto
+  valutato (`export/stanza2_pesi_<oggetto>.npz`, prima sempre quelli della borraccia); STATO.md: elenco giusto delle
+  funzioni di `render_gsplat.py`. `camera_from_npz` resta: la usano due script di controllo in `progetto/vm/`.
+- Controllo: valutazione sui tre oggetti senza `PESI=`, stessi numeri; `MASCHERE_PRONTE=1 bash progetto/clicca_e_anima.sh
+  borraccia` completa senza errori (31.091 gaussiane dopo la pulizia, mano al contatto a 0,0 cm, video di 4 s).
+  I file della catena in export/ ora sono della borraccia.
+- File toccati: `progetto/scena/addestra_scena.py`, `progetto/selezione/valutazione.py`, `progetto/STATO.md`, NOTE.md.
+- Prossimo passo: PR di `pulizia` verso `progetto`; valutazione della rimozione.
+
+## 2026-12-09 · Pavimento con pochi punti nel video nuovo della persona
+- Cosa: in `trova_pavimento` (`progetto/neuman/export_alignment.py`) soglia `min_punti` da 100 a 40 e `n_piani` da 8 a 12; catena della persona rilanciata su `persona-t4` (us-west1-a) dal passo NeuMan 5-10.
+- Perché: nel video nuovo (corridoio, pavimento grigio uniforme, pareti bianche) COLMAP trova solo 4.430 punti; il pavimento c'era (piano orizzontale piu' basso, ~6,2 unita' sotto le telecamere) ma con 48 punti veniva scartato, quindi niente `alignments.npy` e tutta la catena dopo falliva.
+- File toccati: `progetto/neuman/export_alignment.py`.
+- Problemi e soluzioni: con la nuova soglia il pavimento e' il piano 6 (66 punti, 10° dall'orizzontale, quota 6,16).
+- Problemi e soluzioni (2): la conversione del primo giro aveva lasciato `4d_humans/` vuota, quindi `neuman_a_hugs.py` ha scritto in `4d_humans_neuman/`: spostata a mano. Il passo `modello` era segnato fatto dal primo giro e la sua ricerca (ultimo percorso in ordine alfabetico) prende `persona_vecchia/`: rifatto a mano con `persona_1/2026-12-09_16-06-19` e ricaricato.
+- Risultato: scala SMPL 172 cm contro 177 misurati; HUGS 15.000 passi, PSNR sulla maschera 15,86; avatar nitido (viso e occhiali riconoscibili), qualche alone bianco ai bordi. In `risultati_persona.tar` nel bucket.
+- Prossimo passo: provare l'avatar nuovo nella scena di stanza2 al posto di citron; fermare `persona-t4`.
+
+## 2026-12-09 · Avatar nuovo (video C orizzontale) nella scena di stanza2
+- Cosa: catena di stanza2 sulla borraccia con `MODELLO=output/pretrained_models/persona_nuova` (HUGS del 9 dicembre) al posto di citron; forma del corpo da `data/neuman/dataset/persona/4d_humans/smpl_optimized_aligned_scale.npz` (copiato dalla VM, lo legge `posiziona.py`).
+- Perche': provare il nostro avatar al posto di quello degli autori.
+- File toccati: nessuno script; video con citron salvato in `output/progetto/trasporto/animazione_stanza2_f000_citron.mp4` (e immagini in `video_stanza2_f000_citron/`), confronto in `confronto_citron_nuovo.jpg`.
+- Problemi e soluzioni: catena invariata (mano al contatto a 0,0 cm, sollevamento entro 0,4 cm); avatar alto 166,6 cm nella posa usata. Aloni bianchi su collo e spalle (sfondo bianco del corridoio), viso un po' deformato sulla bocca; gambe trasparenti sotto il tavolo come con citron.
+- Prossimo passo: decidere se rendere persona_nuova il predefinito in `posiziona.py` e `veste.py`; fermare `persona-t4`.
+
+## 2026-12-09 · VM della persona spenta, pronta per un altro video
+- Cosa: `persona-t4` (us-west1-a, disco 200 GB) spenta, non cancellata: ha immagine Docker di NeuMan, ambiente `hugs`, SMPL/AMASS e i risultati di oggi. `codice_persona.tar` nel bucket aggiornato con la soglia nuova di `export_alignment.py`. Restano anche `scena-t4` (us-central1-b, spenta) e la copia `scena-t4-copia`.
+- Perche': poter rifare l'avatar da un altro video senza ricostruire nulla.
+- Come rifare: 1. video nel bucket come `persona/C_persona.mp4` (rinominare prima quello attuale); 2. `gcloud compute instances start persona-t4 --zone us-west1-a` (se manca la T4, snapshot e VM in un'altra zona come oggi); 3. spostare fuori da `~/ml-hugs/output/human/` i vecchi addestramenti (il passo `modello` prende l'ultimo percorso in ordine alfabetico: `persona_vecchia/` vince su `persona/`), e rinominare `~/persona/dati/persona`, `~/ml-hugs/output/modello_persona`, `~/log_persona`; 4. in `~/fatti_persona` tenere solo `docker`, `dati_smpl`, `ambiente_hugs`, `immagine`; 5. `tmux new -d -s persona "bash ~/catena_persona.sh"`; stato in `~/stato_persona.txt`.
+- Problemi e soluzioni: se un passo fallisce dopo la conversione, togliere `4d_humans/` incompleta prima di rilanciare (altrimenti `neuman_a_hugs.py` scrive in `4d_humans_neuman/`); dopo un rilancio controllare `output/modello_persona/origine.txt`. Altezza misurata in `progetto/persona/controlla_scala.py` (`ALTEZZA_CM = 177`): cambiarla per un'altra persona.
+- Prossimo passo: cancellare VM, dischi, copia e bucket dopo la consegna (16 dicembre).

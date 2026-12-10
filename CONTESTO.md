@@ -79,10 +79,11 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
   Copia di sola lettura del suo branch in `~/ml-hugs-ludovica` (git worktree): non modificarla.
 - **Francesco** (questo computer): localizzazione, poi rimozione e riempimento, poi IK e trasporto.
   Un branch per argomento (`localizzazione`, poi `rimozione`, `trasporto`), creato da `progetto`,
-  unito in `progetto` con una Pull Request.
+  unito in `progetto` con una Pull Request. Il 9 dicembre `pulizia` (con tutto il lavoro, anche quello di Ludovica)
+  e' stato unito in `progetto` (PR #1); si continua su `pulizia` e si unisce di nuovo con una PR.
 - **Contratto tra selezione e il resto:** la selezione produce un array booleano `.npy` lungo quanto
-  le gaussiane del file di scena (`export/lab_scena.npz`), nello stesso ordine. Finché la sua selezione
-  non lavora sulle gaussiane, usiamo una selezione provvisoria a scatola.
+  le gaussiane del file di scena (`export/stanza2_scena_gsplat_A_denso.npz`), nello stesso ordine:
+  `export/stanza2_selezione.npy` (la catena ci copia il voto con visibilita').
 
 ## Dati presenti
 
@@ -130,7 +131,10 @@ Ludovica lavora su un Mac (SAM 2 con `device="mps"`).
 Valutazione di `lab` con i modelli pre-addestrati: PSNR 26,0 / SSIM 0,92 / LPIPS 0,07 (immagine intera),
 PSNR 18,8 / SSIM 0,76 / LPIPS 0,15 (solo persona). Animazione con AMASS funzionante.
 
-## Esportazione delle gaussiane (fatta)
+## Esportazione delle gaussiane (fatta, su lab; storico)
+
+`export_gaussians.py` e' stato tolto il 2 dicembre (si recupera dall'etichetta `prima-pulizia`); le convenzioni
+qui sotto valgono ancora per i `.npz` della catena.
 
 `progetto/esportazione/export_utils.py` + `progetto/esportazione/export_gaussians.py` (copia di `evaluate.py` che chiama l'esportazione).
 Lancio: `conda activate hugs && python -m progetto.esportazione.export_gaussians -o output/pretrained_models/lab`.
@@ -173,7 +177,9 @@ Immagini e profondità (`.npz` con `depth` e `alpha`) in `output/progetto/`.
 PSNR rispetto a HUGS: 59,96 dB (f000), 59,61 dB (f005); con quaternioni normalizzati 45,9 / 58,1 dB.
 gsplat 1.5.3 con `packed=True` rifiuta `backgrounds`: lo sfondo si compone a mano, `rgb + (1 − alpha)·bg`.
 
-## Pacchetto per la selezione 3D (fatto)
+## Pacchetto per la selezione 3D (fatto, su lab; storico)
+
+Sostituito da `progetto/dati/pacchetto_stanza2.py` (vedi `progetto/dati/LEGGIMI_stanza2.md`).
 
 Dati per i tre metodi di voto, da **mandare a parte** (Drive o simili), non su GitHub.
 1. `conda activate hugs && python -m progetto.esportazione.export_gaussians -o output/pretrained_models/lab --frames`:
@@ -186,30 +192,13 @@ Dati per i tre metodi di voto, da **mandare a parte** (Drive o simili), non su G
 
 Oggetto di prova proposto: la cassa grigia vicino alle tende (vicina, grande, isolata; non si vede nei fotogrammi 18-36).
 
-## Lavoro di Ludovica (branch `ludovica-selezione`, stato al 13 novembre)
+## Lavoro di Ludovica (branch `ludovica-selezione`, unito il 9 dicembre)
 
-Prototipo della selezione sulla scena `counter` di Mip-NeRF 360, sui **punti sparsi di COLMAP**
-(non ancora sulle gaussiane). Script lanciati dalla loro cartella, percorsi scritti nel codice, sviluppati
-su Mac (`device="mps"` per SAM 2).
-
-| Script | Cosa fa | Uscita |
-|---|---|---|
-| `converti.py` | modello COLMAP da binario a testo (pycolmap) | `counter/sparse_txt/` |
-| `colmap_io.py` | legge telecamere e punti di COLMAP; `load_views` dà per ogni foto una `Camera` con `proj(p)` → (x, y, w), P = K[R \| t], K riscalata a `images_4` | lista di viste |
-| `proiezione_veloce.py` | pixel (u, v) di ogni punto e `seen` (davanti alla telecamera e dentro l'immagine; non controlla le occlusioni) | u, v, seen |
-| `maschere.py` | un clic sulla prima foto, SAM 2.1 tiny propaga la maschera a una foto ogni 3 | `counter/masks/<nome foto>.png` |
-| `voto.py` | voto semplice: scelto se cade nella maschera in ≥ 50% delle viste che lo inquadrano, e almeno 5 | `counter/scelti.npy` |
-| `voto_visibilita.py` | voto con visibilità: z-buffer fatto con i punti a celle 4×4 pixel, vota solo se profondità < 1,05 × minimo della cella | `counter/scelti.npy` (sovrascrive) |
-| `localizzazione.py` | pulizia con la mediana (distanza > 3 × mediana), centro = media, asse = autovettore più grande, disegno su 3 foto | solo stampe e grafici |
-| `prova_proiezione.py` | controllo visivo della proiezione | solo grafico |
-
-Note:
-- In `voto.py` mancano `visibili = np.zeros(...)` e `dentro = np.zeros(...)` prima del ciclo (bug).
-- Prossimi passi suoi: voto sui centri delle gaussiane, profondità da `render([scena])` di gsplat
-  per il voto con visibilità, poi voto pesato (FlashSplat, trucco del gradiente).
-- Per usare le sue funzioni sui nostri export: `camera_from_colmap(K, viewmat[:3, :3], viewmat[:3, 3])`,
-  con K e `viewmat` da `camera_from_npz`, dà una `Camera` compatibile.
-- La localizzazione la porta avanti Francesco, partendo dalle idee del suo `localizzazione.py`.
+Selezione 3D sulle gaussiane di stanza2, in `progetto/selezione/`: `maschere.py` (SAM 2, clic con conferma, secondo
+clic facoltativo `SECONDO_CLIC`), `voto.py`, `voto_visibilita.py`, `voto_pesato.py` (FlashSplat, solo CUDA),
+`selezione_pesata.py`, `valutazione.py`, con `colmap_io.py` e `proiezione_veloce.py`. Leggono il pacchetto
+`export/pacchetto_stanza2` (`PACCHETTO=` per un'altra cartella, sul Mac). Risultati sui tre oggetti in
+`progetto/STATO.md` e in `NOTE.md` (3 e 8 dicembre).
 
 ## Compito attuale
 
@@ -250,7 +239,11 @@ RANSAC con candidati entro 8 raggi, presa sul lato destro dell'oggetto visto dal
 vuoto allargata di 6 cm. Sequenza: penalita' se la mano scende sotto il tavolo, avvicinamento ad arco (15 cm).
 Avvicinamento con passo di Adam 0,005 (3 dicembre): niente piu' scatto della mano al contatto.
 
-In parallelo: IK del braccio, branch `trasporto`: vedi `progetto/trasporto/COMPITO_IK.md`.
+**8-9 dicembre:** tre voti valutati su borraccia, scatola e flacone (selezioni in
+`export/stanza2_selezione_<voto>_<oggetto>.npy`; i file comuni sono della borraccia); PR #1 `pulizia` → `progetto`;
+il file di contesto si chiama `CONTESTO.md`; tolti `selezione_metro.py` e `COMPITO_IK.md`. Nuovo video della persona
+(orizzontale, figura intera) nel bucket come `persona/C_persona.mp4` (il vecchio e' `C_persona_vecchio.mp4`), da far
+girare sulla VM con `catena_persona.sh`. Da fare: valutazione della rimozione (PSNR/SSIM/LPIPS contro B).
 
 ## Fuori programma, per ora
 
