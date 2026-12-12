@@ -39,8 +39,8 @@ SEQ = "stanza2"
 FOTOGRAMMA = 0                                # numero dei file di uscita (stanza2 non ha un fotogramma della persona)
 POSE_C = "output/pretrained_models/persona_10000"          # addestramento su C da cui si prende la posa (pose_PASSO.pth)
 PASSO = os.environ.get("PASSO", "010000")
-MODELLO = os.environ.get("MODELLO", "output/pretrained_models/citron")   # avatar che verra' vestito (veste.py): da qui la forma
-                                                         # del corpo. Per ora citron (autori di HUGS): il nostro su C e' sfocato
+MODELLO = os.environ.get("MODELLO", "output/pretrained_models/persona_nuova")   # avatar che verra' vestito (veste.py): da qui la forma
+                                                         # del corpo. Dal 12 dicembre il nostro dal video C orizzontale (prima citron degli autori)
 FOTOGRAMMA_C = int(os.environ.get("FOTOGRAMMA_C", 10))      # fotogramma di C da cui si prende la posa (10: di fronte, braccia giu')
 DISTANZA = float(os.environ.get("DISTANZA", 0.30))         # metri tra bordo del tavolo e bacino
 LATO = os.environ.get("LATO", "fondo")      # "fondo": dietro il tavolo (x > lato corto), di fronte alle telecamere di A;

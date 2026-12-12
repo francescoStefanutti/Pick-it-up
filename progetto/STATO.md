@@ -112,9 +112,13 @@ package), quindi `python -m progetto.<cartella>.<script>` e gli import tra carte
 - Borraccia localizzata a **1,3 cm** dalla misura col metro; dimensioni 5,7 × 5,7 × 27,5 cm; piano del tavolo stimato
   a 1,85° e −1 cm.
 - Rimozione: 62.867 gaussiane tolte, 52.164 nell'oggetto trasportato.
-- **Avatar: per ora `citron` degli autori di HUGS** (`output/pretrained_models/citron`, la sua forma con le pose del
-  nostro video C): i nostri avatar addestrati su C hanno il viso impastato (PSNR sulla maschera 16,9 dB contro 21,2
-  di citron). Il nostro resta in `output/pretrained_models/persona_10000/`.
+- **Avatar (dal 12 dicembre): il nostro dal video C orizzontale** (`output/pretrained_models/persona_nuova`), con le
+  gaussiane quasi bianche degli aloni tolte in `veste.py`. Prima si usava `citron` degli autori di HUGS
+  (`MODELLO=output/pretrained_models/citron TOGLI_ALONI=0`), perche' i nostri primi avatar su C avevano il viso
+  impastato (PSNR sulla maschera 16,9 dB contro 21,2 di citron).
+- Presa: la mano arriva con il palmo verso l'oggetto e le dita orizzontali (`LAMBDA_PRESA` in `sequenza.py`); su
+  borraccia, scatola e flacone nessuna gaussiana dell'avatar entra nell'oggetto. Un video per oggetto in
+  `output/progetto/trasporto/animazione_stanza2_<oggetto>.mp4`.
 
 ## La selezione 3D (Ludovica)
 
@@ -152,5 +156,5 @@ lancia sul PC di Francesco o sulla VM.
 
 1. Valutazione della rimozione: PSNR/SSIM/LPIPS del tavolo riempito contro le foto di B, nella zona dell'oggetto.
 2. Localizzazione (`localizza.py`) anche su scatola e flacone, per una tabella unica.
-3. Avatar dal nuovo video C (in prova sulla VM): se non e' migliore di citron, si resta con citron.
+3. ~~Avatar dal nuovo video C~~: fatto, e' il predefinito dal 12 dicembre.
 4. Video finale, relazione e slide. Consegna: 16 dicembre.

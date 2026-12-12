@@ -30,7 +30,15 @@ from progetto.esportazione.export_utils import _human, _put_gaussians
 
 SEQ = "stanza2"
 FOTOGRAMMA = 0                                          # numero nei nomi dei file (f000, da posiziona.py)
-MODELLO = os.environ.get("MODELLO", "output/pretrained_models/citron")   # cartella del modello di HUGS: per ora citron (il nostro su C e' sfocato)
+MODELLO = os.environ.get("MODELLO", "output/pretrained_models/persona_nuova")   # cartella del modello di HUGS: dal 12 dicembre il nostro dal video C orizzontale (prima citron)
+# Aloni (11 dicembre): l'avatar nuovo dal video C ha aloni bianchi su collo, spalle e braccia. Le maschere di NeuMan sono
+# un po' piu' larghe della persona e dietro c'erano i muri bianchi del corridoio: le gaussiane del bordo hanno imparato
+# il bianco del muro. Con TOGLI_ALONI=1 si tolgono le gaussiane chiare (luminosita' media > LUM_ALONI) e poco colorate
+# (max - min dei canali < SAT_ALONI): ~0,7% dell'avatar nuovo, quasi trasparenti. Acceso per default, con l'avatar
+# nuovo; con citron va spento (TOGLI_ALONI=0): la sua maglietta ha una stampa chiara che il filtro toglierebbe.
+TOGLI_ALONI = os.environ.get("TOGLI_ALONI", "1") == "1"
+LUM_ALONI, SAT_ALONI = 0.6, 0.15                        # con 0,45 non spariscono altri aloni ma si tolgono le scarpe
+C0 = 0.28209479177387814                                # colore = 0,5 + C0 * coefficiente di grado 0 delle armoniche sferiche
 
 cfg = OmegaConf.merge(cfg_predefinita, OmegaConf.load(f"{MODELLO}/config_train.yaml"))      # HUGS ricostruisce il modello esattamente come era quando e' stato addestrato
 sequenza = np.load(f"export/{SEQ}_sequenza_f{FOTOGRAMMA:03d}.npz")    # le pose dello scheletro calcolate da sequenza.py
@@ -60,6 +68,13 @@ for k, (posa, spostamento) in enumerate(zip(sequenza["pose"], sequenza["spostame
     # 4. persona con i nomi che usano render_gsplat.py e l'esportazione (human_*)
     uscita = {}
     _put_gaussians(uscita, "human", persona, base_color_only=True)      # solo colore base, come nell'immagine di HUGS
+    if TOGLI_ALONI:                                                     # 5. facoltativo: via gli aloni bianchi (vedi sopra)
+        if k == 0:                                                      # deciso sulla prima posa e uguale per tutte: niente gaussiane che compaiono e spariscono
+            colore = np.clip(0.5 + C0 * uscita["human_shs"][:, 0], 0, 1)    # colore base (grado 0 delle armoniche sferiche)
+            tieni = ~((colore.mean(1) > LUM_ALONI) & (colore.max(1) - colore.min(1) < SAT_ALONI))   # via le chiare e poco colorate
+            print(f"aloni: tolte {(~tieni).sum()} gaussiane quasi bianche su {len(tieni)}")
+        for campo in ["human_xyz", "human_scales", "human_rotq", "human_opacity", "human_shs"]:
+            uscita[campo] = uscita[campo][tieni]
     np.savez(f"{cartella}/{k:03d}.npz", **uscita)                       # 000.npz, 001.npz, ...: lo stesso numero della posa nella sequenza
     if k % 10 == 0:                                                     # ogni 10 pose stampa a che punto e' e in che fase
         print(f"posa {k:3d} di {len(sequenza['pose'])} ({sequenza['fasi'][k]})")

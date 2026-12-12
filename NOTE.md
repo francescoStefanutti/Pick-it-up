@@ -835,3 +835,24 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - Come rifare: 1. video nel bucket come `persona/C_persona.mp4` (rinominare prima quello attuale); 2. `gcloud compute instances start persona-t4 --zone us-west1-a` (se manca la T4, snapshot e VM in un'altra zona come oggi); 3. spostare fuori da `~/ml-hugs/output/human/` i vecchi addestramenti (il passo `modello` prende l'ultimo percorso in ordine alfabetico: `persona_vecchia/` vince su `persona/`), e rinominare `~/persona/dati/persona`, `~/ml-hugs/output/modello_persona`, `~/log_persona`; 4. in `~/fatti_persona` tenere solo `docker`, `dati_smpl`, `ambiente_hugs`, `immagine`; 5. `tmux new -d -s persona "bash ~/catena_persona.sh"`; stato in `~/stato_persona.txt`.
 - Problemi e soluzioni: se un passo fallisce dopo la conversione, togliere `4d_humans/` incompleta prima di rilanciare (altrimenti `neuman_a_hugs.py` scrive in `4d_humans_neuman/`); dopo un rilancio controllare `output/modello_persona/origine.txt`. Altezza misurata in `progetto/persona/controlla_scala.py` (`ALTEZZA_CM = 177`): cambiarla per un'altra persona.
 - Prossimo passo: cancellare VM, dischi, copia e bucket dopo la consegna (16 dicembre).
+
+## 2026-12-11 · Mano che attraversava l'oggetto e aloni bianchi dell'avatar nuovo
+- Cosa: `sequenza.py` ha un orientamento voluto della mano alla presa (palmo verso l'oggetto lungo la direzione di avvicinamento, dita orizzontali dall'avatar verso l'oggetto), con peso `LAMBDA_PRESA` (0,1; nell'avvicinamento cresce con s). `veste.py` con `TOGLI_ALONI=1` toglie le gaussiane dell'avatar chiare (luminosita' > 0,6) e poco colorate (max-min < 0,15), decise sulla prima posa. Rifatti sequenza, veste e video della borraccia con `MODELLO=output/pretrained_models/persona_nuova TOGLI_ALONI=1`.
+- Perche': l'IK chiedeva solo la posizione della mano, che restava piatta con il palmo verso il tavolo e le dita in avanti e in basso (palmo a 136 gradi dall'alto): le dita attraversavano la borraccia. Gli aloni vengono dalle maschere di NeuMan un po' larghe davanti ai muri bianchi del corridoio del video C.
+- File toccati: `progetto/trasporto/sequenza.py`, `progetto/trasporto/veste.py`.
+- Problemi e soluzioni: dopo la correzione la mano e' a 0 gradi dall'orientamento voluto, a 0,0 cm dal bersaglio, 0 gaussiane opache dell'avatar dentro il raggio vero della borraccia (3,5 cm; prima 11, fino a 1 cm dentro). Filtro: 4022 gaussiane su 578.396 (0,7%), opacita' mediana 0,03; con soglia 0,45 si perdono le scarpe. Filtro spento per default: la maglietta di citron ha una stampa chiara.
+- Prossimo passo: provare la presa sulla scatola e sul flacone; decidere se l'avatar nuovo diventa quello del video finale.
+
+## 2026-12-12 · Presa con la mano girata sui tre oggetti, un video per oggetto
+- Cosa: catena completa con `MODELLO=output/pretrained_models/persona_nuova TOGLI_ALONI=1 MASCHERE_PRONTE=1` su scatola, flacone e borraccia; video in `output/progetto/trasporto/animazione_stanza2_<oggetto>.mp4`. L'ultima e' la borraccia, quindi i file comuni in `export/` sono di nuovo della borraccia (video identico a quello di ieri).
+- Perche': controllare il vincolo sull'orientamento della mano (`LAMBDA_PRESA`) anche su un oggetto basso (scatola) e su uno non tondo (flacone).
+- File toccati: nessuno script.
+- Problemi e soluzioni: su tutti e tre la mano arriva a 0 gradi dall'orientamento voluto e nessuna gaussiana opaca dell'avatar entra nella scatola della localizzazione, ne' al contatto ne' alla fine. Scatola: il vincolo del tavolo tiene la mano 1,9 cm sopra il bersaglio (6,8 cm sul tavolo, avambraccio a 0,4 cm dal piano). Flacone e borraccia: mano a 0,0 cm dal bersaglio.
+- Prossimo passo: decidere se l'avatar nuovo con `TOGLI_ALONI=1` diventa il predefinito; poi figure teaser, presa e pipeline per la relazione.
+
+## 2026-12-12 · Avatar nuovo predefinito
+- Cosa: in `posiziona.py` e `veste.py` il modello predefinito passa da `citron` a `output/pretrained_models/persona_nuova` (nostro, video C orizzontale) e `TOGLI_ALONI` e' acceso per default.
+- Perche': sui tre oggetti l'avatar nuovo, senza aloni e con la mano girata, e' buono; e' nostro e non degli autori di HUGS.
+- File toccati: `progetto/trasporto/posiziona.py`, `progetto/trasporto/veste.py`, `CONTESTO.md`, `progetto/STATO.md`, `README.md`.
+- Problemi e soluzioni: per tornare a citron serve `MODELLO=output/pretrained_models/citron TOGLI_ALONI=0` (il filtro toglierebbe la stampa chiara della sua maglietta).
+- Prossimo passo: figure teaser e presa per la relazione con l'avatar nuovo; frase sull'avatar nella relazione (non piu' citron).
