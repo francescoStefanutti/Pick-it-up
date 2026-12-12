@@ -218,9 +218,12 @@ residui della persona nella scena (piedi fantasma).
 Prima del cambio: la catena su `stanza` con il modello 2 e la scena gsplat v2 (selezione, localizzazione, rimozione,
 riempimento fino al gradino 3, animazione). La VM `neuman-t4` è stata cancellata il 20 novembre.
 
-**Avatar di stanza2 (25 novembre): per ora citron degli autori** (`output/pretrained_models/citron`), finche' non ne
-abbiamo uno nostro migliore: i nostri su C (passo 10.000, triplane 512) hanno viso impastato, citron nella stessa scena
-e' nitido. Catena di stanza2: posiziona → localizza → rimuovi → riempi → sequenza → veste → video.
+**Avatar di stanza2 (12 dicembre): il nostro dal video C orizzontale** (`output/pretrained_models/persona_nuova`,
+HUGS del 9 dicembre), predefinito in `posiziona.py` e `veste.py`; `veste.py` toglie le gaussiane quasi bianche degli
+aloni (`TOGLI_ALONI`, acceso per default; con citron va spento). Dal 25 novembre all'11 dicembre si usava citron degli
+autori (`MODELLO=output/pretrained_models/citron TOGLI_ALONI=0`). `sequenza.py` gira la mano alla presa (palmo verso
+l'oggetto, `LAMBDA_PRESA`). Video per oggetto in `output/progetto/trasporto/animazione_stanza2_<oggetto>.mp4`.
+Catena di stanza2: posiziona → localizza → rimuovi → riempi → sequenza → veste → video.
 
 **Codice pulito (1 dicembre, branch `pulizia`):** un solo percorso per stanza2, senza `SEQ` dall'ambiente ne' rami
 `METRICO`; tolti gli script solo di `stanza`/`lab` (selezione a scatola, rotolo, `allinea_tavolo.py`,

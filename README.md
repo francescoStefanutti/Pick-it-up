@@ -154,7 +154,8 @@ python -m progetto.selezione.valutazione data/stanza2/maschere/<object> export/s
 - [x] 3D selection with three voting methods, evaluated on three objects
 - [x] Localization, removal and filling, avatar IK and transport, final video
 - [ ] Image-quality evaluation of the table after removal (PSNR / SSIM / LPIPS against the empty-table video)
-- [ ] Avatar from our own video C (for now the pretrained HUGS avatar `citron` is used)
+- [x] Avatar from our own video C (white halos from the background removed; the pretrained HUGS avatar `citron` can
+      still be used with `MODELLO=output/pretrained_models/citron TOGLI_ALONI=0`)
 
 ## Credits
 
