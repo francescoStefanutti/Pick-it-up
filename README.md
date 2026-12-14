@@ -1,6 +1,10 @@
 # The avatar picks up the clicked object
 
+<p align="center"><img src="figure/demo.gif" width="360" alt="Demo: click on the bottle, SAM 2 mask, 3D selection, localization, the avatar grasps and lifts it"></p>
+
 Final project for the Computer Vision course (Master's degree), by a team of two students.
+
+**Report:** [report.pdf](report.pdf)
 
 From phone videos we reconstruct a room — a table with three objects — with 3D Gaussian Splatting.
 The user clicks an object in a frame; the object is selected in 3D, measured, removed from the table (the table is
