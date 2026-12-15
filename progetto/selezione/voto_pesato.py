@@ -1,4 +1,4 @@
-# Uso (ambiente cv, dalla cartella ml-hugs; serve la GPU, quindi non sul Mac):
+# Usage (cv environment, from the ml-hugs folder; needs the GPU, so not on the Mac):
 #     python -m progetto.selezione.voto_pesato data/stanza2/maschere/borraccia
 import numpy as np
 from PIL import Image
@@ -12,20 +12,20 @@ from progetto.comune.render_gsplat import gaussians_from_npz, covariances, NEAR_
 cartella_maschere = sys.argv[1]
 nomi = sorted(f for f in os.listdir(cartella_maschere) if f.endswith(".png"))
 valutazione = nomi[::5]
-#il voto pesato, funziona che più è grande il pezzo di gaussiana sull'oggetto
-#più quella gaussiana contribuisce
-##1 Preparo le gaussiane:
+#the weighted vote works like this: the bigger the piece of the Gaussian on the object,
+#the more that Gaussian contributes
+##1 I prepare the Gaussians:
 
-# Il rasterizzatore calcola ogni pixel come somma, su tutte le gaussiane, 
-# di peso × colore. Se a ogni gaussiana dai colore 1, il pixel diventa
-# solo la somma dei pesi. Esempio: in un pixel, una gaussiana pesa 0,6 e un'altra 0,3. 
-#Con i colori a 1 il pixel vale 0,9.
+# The rasterizer computes each pixel as a sum, over all the Gaussians,
+# of weight × colour. If you give colour 1 to every Gaussian, the pixel becomes
+# just the sum of the weights. Example: in a pixel, one Gaussian weighs 0.6 and another 0.3.
+#With colours set to 1 the pixel is 0.9.
 SCENA = "export/stanza2_scena_gsplat_A_denso.npz"  
 d = np.load(SCENA)
 g = gaussians_from_npz(d, "scene")
-#covars è la forma di ogni gaussiana: quanto è grande e in che direzione è allungata.
-# Una gaussiana non è un punto, è una nuvoletta a forma di ellissoide, e covars è la matrice
-# 3×3 che descrive quella forma.
+#covars is the shape of each Gaussian: how big it is and in which direction it is stretched.
+# A Gaussian is not a point, it is a small ellipsoid-shaped cloud, and covars is the 3×3
+# matrix that describes that shape.
 covars = covariances(g["scales"], g["rotq"])
 colori = torch.ones(len(g["xyz"]), 2, device=DEV, requires_grad=True)
 for nome, K, R, t in viste_metriche("A/"):
@@ -35,9 +35,9 @@ for nome, K, R, t in viste_metriche("A/"):
     #print(nome_maschera)
     cam = camera_gsplat(K, R, t)
     maschera = np.array(Image.open(os.path.join(cartella_maschere, nome_maschera))) > 0
-    #controllo che siano giuste le forme
+    #check that the shapes are right
     assert maschera.shape == (cam["H"], cam["W"])
-    #trasformo maschera in un tensore
+    #turn the mask into a tensor
     M = torch.tensor(maschera, dtype=torch.float32, device="cuda")
     img, alpha, _ = rasterization(
     means=g["xyz"],
@@ -64,8 +64,8 @@ oggetto = os.path.basename(os.path.normpath(cartella_maschere))
 np.savez(f"export/stanza2_pesi_{oggetto}.npz", dentro=dentro, fuori=fuori)
 print(f"gaussiane con peso dentro > 0: {(dentro > 0).sum()}")
 
-# Regola di FlashSplat: una gaussiana e' dell'oggetto se, sommando tutte le viste che votano, pesa piu' nei pixel
-# dentro la maschera che in quelli fuori. Le gaussiane mai viste (dentro = fuori = 0) restano fuori.
+# FlashSplat rule: a Gaussian belongs to the object if, summing all the voting views, it weighs more in the pixels
+# inside the mask than in those outside. Gaussians never seen (inside = outside = 0) stay out.
 scelti = dentro > fuori
 np.save("export/stanza2_selezione_pesato.npy", scelti)
 print(f"gaussiane scelte (dentro > fuori): {scelti.sum()} -> export/stanza2_selezione_pesato.npy")

@@ -1,18 +1,18 @@
-#codice che serve a valutare i miei vari voti e decidere quello da usare definitivamente
-#per il progetto
+#code used to evaluate my various votes and decide which one to use for good
+#in the project
 #
-# Uso (ambiente cv, dalla cartella ml-hugs):
-#     python -m progetto.selezione.valutazione <cartella delle maschere> <selezione .npy> [nome dell'oggetto]
-#     es.: python -m progetto.selezione.valutazione data/stanza2/maschere/borraccia export/stanza2_selezione_voto.npy
-# Il nome dell'oggetto (scatola, borraccia, flacone) serve per le misure col metro; se manca e' il nome della cartella.
-# Sul Mac: PACCHETTO=~/Downloads/pacchetto_stanza2 e i file in export/ copiati da Francesco.
+# Usage (cv environment, from the ml-hugs folder):
+#     python -m progetto.selezione.valutazione <masks folder> <selection .npy> [object name]
+#     e.g.: python -m progetto.selezione.valutazione data/stanza2/maschere/borraccia export/stanza2_selezione_voto.npy
+# The object name (scatola, borraccia, flacone) is used for the tape-measure measurements; if missing it is the folder name.
+# On the Mac: PACCHETTO=~/Downloads/pacchetto_stanza2 and the files in export/ copied by Francesco.
 #
-# Misure:
-#   1. IoU sui punti, nelle viste tenute da parte (una maschera ogni 5, che nessun voto usa): per ogni punto visibile
-#      si confronta "scelto" con "cade nella maschera di SAM". La verita' qui e' SAM, non una maschera fatta a mano.
-#   2. IoU pesato: come sopra, ma ogni punto pesa quanto contribuisce al render (dentro + fuori di voto_pesato.py,
-#      cioe' il peso totale nelle viste usate per votare; quasi uguale per ogni oggetto).
-#   3. Centro (mediana in x, y) e dimensioni (percentili 1-99) contro le misure col metro di export/stanza2_riferimento.npz.
+# Measures:
+#   1. IoU on the points, in the held-out views (one mask every 5, not used by any vote): for each visible point
+#      "chosen" is compared with "falls in the SAM mask". The ground truth here is SAM, not a hand-made mask.
+#   2. Weighted IoU: as above, but each point weighs as much as it contributes to the render (inside + outside of voto_pesato.py,
+#      i.e. the total weight in the views used for voting; almost the same for every object).
+#   3. Centre (median in x, y) and sizes (percentiles 1-99) against the tape-measure measurements of export/stanza2_riferimento.npz.
 import os
 import sys
 
@@ -22,64 +22,64 @@ from PIL import Image
 from progetto.selezione.colmap_io import load_views
 from progetto.selezione.proiezione_veloce import proiezione_veloce
 
-#solito caricamento della scena
+#usual loading of the scene
 scene = os.path.expanduser(os.environ.get("PACCHETTO", "export/pacchetto_stanza2"))
 cartella_maschere = sys.argv[1]
 file_selezione = sys.argv[2]
 oggetto = sys.argv[3] if len(sys.argv) > 3 else os.path.basename(os.path.normpath(cartella_maschere))  
-views = load_views(scene, image_dir="immagini", colmap_dir="colmap", prefisso="A/")     # tutte le camere delle foto di A, con K, R, t, larghezza e altezza.
-punti = np.load(f"{scene}/scena.npz")["scene_xyz"]                                      # i centri di tutte le gaussiane della scena, in metri
+views = load_views(scene, image_dir="immagini", colmap_dir="colmap", prefisso="A/")     # all the cameras of the photos of A, with K, R, t, width and height.
+punti = np.load(f"{scene}/scena.npz")["scene_xyz"]                                      # the centres of all the Gaussians of the scene, in metres
 x, y, z = punti[:, 0], punti[:, 1], punti[:, 2]
-scatola = (x > -0.3) & (x < 0.8) & (y > -0.3) & (y < 1.6) & (z > -0.1) & (z < 0.5)      # Si tiene solo una scatola attorno al tavolo. Il tavolo è 49,3 × 129 cm, con origine nello spigolo e z in su. resto della stanza (muri, pavimento) non c'entra con l'oggetto e renderebbe il calcolo lento.
-indici = np.where(scatola)[0]                                                           # le posizioni delle gaussiane tenute nella scena originale. Servono per prendere le righe giuste dalla selezione e dai pesi.
+scatola = (x > -0.3) & (x < 0.8) & (y > -0.3) & (y < 1.6) & (z > -0.1) & (z < 0.5)      # Only a box around the table is kept. The table is 49.3 × 129 cm, with the origin at the corner and z up. The rest of the room (walls, floor) has nothing to do with the object and would make the computation slow.
+indici = np.where(scatola)[0]                                                           # the positions of the kept Gaussians in the original scene. Needed to take the right rows from the selection and from the weights.
 points = punti[indici]
-nomi = sorted(f for f in os.listdir(cartella_maschere) if f.endswith(".png"))           # Tutti i PNG delle maschere, in ordine di nome, cioè in ordine di video.
-valutazione = nomi[::5]                                                                 # una ogni 5, le viste tenute da parte. Sono le stesse che i voti saltano.
-scelti = np.load(file_selezione)[indici].astype(bool)                                   # la selezione ha un valore per ogni gaussiana della scena; con [indici] si tengono solo quelle della scatola. astype(bool) garantisce vero/falso.
-pesi = np.load(os.environ.get("PESI", f"export/stanza2_pesi_{oggetto}.npz"))             # I pesi: quanto una gaussiana contribuisce al colore delle immagini. Di default quelli dell'oggetto (scritti da voto_pesato.py); PESI= per un altro file.
-totale = (pesi["dentro"] + pesi["fuori"])[indici]                                       # per ogni gaussiana, il peso dentro + fuori del voto pesato, cioè quanto colora l'immagine in totale, nella maschera o fuori. Sarà il peso dell'IoU pesato.
-#looppiamo sulle foto di validazione ovvero quelle
-#che non avevamo usato prima
-diz_nome = {os.path.basename(v["name"]): v for v in views}                              # Un dizionario nome della foto → camera,
+nomi = sorted(f for f in os.listdir(cartella_maschere) if f.endswith(".png"))           # All the mask PNGs, in name order, i.e. in video order.
+valutazione = nomi[::5]                                                                 # one every 5, the held-out views. They are the same ones the votes skip.
+scelti = np.load(file_selezione)[indici].astype(bool)                                   # the selection has one value for each Gaussian of the scene; with [indici] only those in the box are kept. astype(bool) guarantees true/false.
+pesi = np.load(os.environ.get("PESI", f"export/stanza2_pesi_{oggetto}.npz"))             # The weights: how much a Gaussian contributes to the colour of the images. By default those of the object (written by voto_pesato.py); PESI= for another file.
+totale = (pesi["dentro"] + pesi["fuori"])[indici]                                       # for each Gaussian, the inside + outside weight of the weighted vote, i.e. how much it colours the image in total, in the mask or outside. It will be the weight of the weighted IoU.
+#we loop over the validation photos, i.e. those
+#that we had not used before
+diz_nome = {os.path.basename(v["name"]): v for v in views}                              # A dictionary photo name → camera,
 iou = []
 iou_pesato = []
-#looppiamo sulle foto di validazione ovvero quelle che non avevamo usato prima. per ogni vista, proiezione e visibilità
+#we loop over the validation photos, i.e. those we had not used before. For each view, projection and visibility
 for nome in valutazione:
-    maschera = np.array(Image.open(os.path.join(cartella_maschere, nome))) > 0              # Si apre la maschera e si trasforma in vero/falso: bianco = oggetto.
-    if maschera.sum() == 0: continue                                                        # Se la maschera è vuota (l'oggetto non si vede in quella foto) si salta la vista
-    view = diz_nome[nome]                                                                   # Si prende la camera di quella foto.
-    u, v, seen = proiezione_veloce(view["camera"], points, view["width"], view["height"])   # Si proiettano tutti i centri nella foto con P = K[R|t]. seen = 1 se cade davanti alla camera e dentro l'immagine.
+    maschera = np.array(Image.open(os.path.join(cartella_maschere, nome))) > 0              # The mask is opened and turned into true/false: white = object.
+    if maschera.sum() == 0: continue                                                        # If the mask is empty (the object is not visible in that photo) the view is skipped
+    view = diz_nome[nome]                                                                   # The camera of that photo is taken.
+    u, v, seen = proiezione_veloce(view["camera"], points, view["width"], view["height"])   # All the centres are projected into the photo with P = K[R|t]. seen = 1 if it falls in front of the camera and inside the image.
     dati = np.load(f"{scene}/profondita/A/{os.path.splitext(nome)[0]}.npz")             
-    profondita = np.where(dati["alpha"] > 0.5, dati["depth"].astype(np.float32), 0)         # la mappa di profondità disegnata da gsplat per quella foto: per ogni pixel, la distanza della prima superficie. si fida della profondità solo dove il render è abbastanza opaco; altrove la mette a 0
-    prof = view["camera"].proj(points)[:, 2]                                                # la distanza di ogni gaussiana dalla camera, cioè la terza coordinata dopo la proiezione
-    #coordinate u , v arrotondate
+    profondita = np.where(dati["alpha"] > 0.5, dati["depth"].astype(np.float32), 0)         # the depth map drawn by gsplat for that photo: for each pixel, the distance of the first surface. The depth is trusted only where the render is opaque enough; elsewhere it is set to 0
+    prof = view["camera"].proj(points)[:, 2]                                                # the distance of each Gaussian from the camera, i.e. the third coordinate after the projection
+    #rounded u, v coordinates
     righe = np.clip(v.astype(int), 0, view["height"] - 1)
     colonne = np.clip(u.astype(int), 0, view["width"] - 1)
-    #tolleranza del 2%
-    visibile = (seen == 1) & (prof <= profondita[righe, colonne] * 1.02)                    # Il test di visibilità, lo stesso del voto con visibilità
-    #adesso facciamo confronto, quanti punti ho selezionato vs quanti effettivamente cadevano dentro la maschera di sam
-    vero = maschera[righe, colonne][visibile]                            # cade nel bianco della maschera di SAM? È la verità.
-    pred = scelti[visibile]                                              # il voto l'ha scelta? È la predizione.
-    union = (pred | vero).sum()                                          # se l'unione è vuota skip per non dividere per 0
+    #2% tolerance
+    visibile = (seen == 1) & (prof <= profondita[righe, colonne] * 1.02)                    # The visibility test, the same as in the vote with visibility
+    #now the comparison: how many points I selected vs how many actually fell inside the SAM mask
+    vero = maschera[righe, colonne][visibile]                            # does it fall in the white of the SAM mask? This is the ground truth.
+    pred = scelti[visibile]                                              # did the vote choose it? This is the prediction.
+    union = (pred | vero).sum()                                          # if the union is empty skip, so as not to divide by 0
     if union == 0:
         continue
-    iou.append((pred & vero).sum() / union)                              # valutazione normale: intersezione insiemi / unione insiemi
+    iou.append((pred & vero).sum() / union)                              # normal evaluation: set intersection / set union
     w = totale[visibile]
     union_w = w[pred | vero].sum()
     if union_w == 0:
         continue
-    iou_pesato.append(w[pred & vero].sum() / union_w)                     # Stessa formula, ma invece di contare le gaussiane si sommano i loro pesi:
+    iou_pesato.append(w[pred & vero].sum() / union_w)                     # Same formula, but instead of counting the Gaussians their weights are summed:
 
-# il confronto con il metro
-rif = np.load("export/stanza2_riferimento.npz")    # Si apre il file delle misure col metro, salvato da metro.py
-i = list(rif["oggetti"]).index(oggetto)            # Si cerca la posizione dell'oggetto nell'elenco: "borraccia" → per esempio i = 1.
-vero_centro = rif["centri_oggetti"][i, :2]         # solo x e y del centro, cioè dove sta sul tavolo.
-vere_dim = rif["dimensioni_oggetti"][i]            # (lato lungo x, lato y, altezza) in metri
-sel = points[scelti]                               # i centri delle gaussiane scelte
-centro = np.median(sel[:, :2], axis=0)             # = mediana di x e y. La mediana non si sposta per qualche gaussiana sparsa, la media sì.
-errore_cm = np.linalg.norm(centro - vero_centro) * 100                      # errore come distanza fra i due centri sul tavolo, × 100 per passare in cm.
-alto = np.percentile(sel[:, 2], 99) - np.percentile(sel[:, 2], 1)           # altezza stimata da gaussiane
-largo_x = np.percentile(sel[:, 0], 99) - np.percentile(sel[:, 0], 1)        # dimensioni stimate
+# the comparison with the tape measure
+rif = np.load("export/stanza2_riferimento.npz")    # The file with the tape-measure measurements, saved by metro.py, is opened
+i = list(rif["oggetti"]).index(oggetto)            # The position of the object in the list is searched: "borraccia" → for example i = 1.
+vero_centro = rif["centri_oggetti"][i, :2]         # only x and y of the centre, i.e. where it is on the table.
+vere_dim = rif["dimensioni_oggetti"][i]            # (long side x, side y, height) in metres
+sel = points[scelti]                               # the centres of the chosen Gaussians
+centro = np.median(sel[:, :2], axis=0)             # = median of x and y. The median does not move because of a few scattered Gaussians, the mean does.
+errore_cm = np.linalg.norm(centro - vero_centro) * 100                      # error as the distance between the two centres on the table, × 100 to get cm.
+alto = np.percentile(sel[:, 2], 99) - np.percentile(sel[:, 2], 1)           # height estimated from the Gaussians
+largo_x = np.percentile(sel[:, 0], 99) - np.percentile(sel[:, 0], 1)        # estimated sizes
 largo_y = np.percentile(sel[:, 1], 99) - np.percentile(sel[:, 1], 1)
 
 print(f"{os.path.basename(file_selezione)} ({oggetto}): {scelti.sum()} gaussiane scelte")

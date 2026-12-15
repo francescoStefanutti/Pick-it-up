@@ -1,32 +1,32 @@
 """
-metro.py - porta il modello COLMAP di stanza2 in metri, usando il tavolo misurato come righello.
+metro.py - brings the COLMAP model of stanza2 to metres, using the measured table as a ruler.
 
-Perche': COLMAP ricostruisce la stanza a meno di una scala (unita' arbitrarie) e con assi orientati a caso. SMPL, e quindi l'avatar, e' in metri: 
-con la stanza in metri l'avatar entra con scala 1, e tutte le distanze (margini, errori, sollevamento) si leggono direttamente in centimetri.
+Why: COLMAP reconstructs the room up to a scale (arbitrary units) and with randomly oriented axes. SMPL, and therefore the avatar, is in metres:
+with the room in metres the avatar goes in with scale 1, and all distances (margins, errors, lift) can be read directly in centimetres.
 
-Come: i quattro angoli del tavolo, cliccati in alcune foto, si triangolano in 3D (unita' di COLMAP); poi si cerca la similitudine (scala, rotazione, traslazione) 
-che li porta sulle loro posizioni misurate col metro, e la si applica a tutto il modello: telecamere e punti.
+How: the four corners of the table, clicked in a few photos, are triangulated in 3D (COLMAP units); then we look for the similarity (scale, rotation, translation)
+that brings them onto their positions measured with the tape, and it is applied to the whole model: cameras and points.
 
-Riferimento finale (guardando il tavolo come nella prima foto di A):
-  - origine nell'angolo del piano davanti a destra (AD);
-  - asse x lungo il lato corto (l1) verso il fondo, asse y lungo il lato lungo (l2) verso sinistra, z in su;
-  - piano del tavolo a z = 0, pavimento a z = -ALTEZZA; unita': metri.
-  Angoli: AD (0, 0), FD (l1, 0), AS (0, l2), FS (l1, l2)   (A/F = avanti/fondo, D/S = destra/sinistra).
+Final reference frame (looking at the table as in the first photo of A):
+  - origin at the front right corner of the top (AD);
+  - x axis along the short side (l1) towards the back, y axis along the long side (l2) towards the left, z up;
+  - table top at z = 0, floor at z = -ALTEZZA; units: metres.
+  Corners: AD (0, 0), FD (l1, 0), AS (0, l2), FS (l1, l2)   (A/F = front/back, D/S = right/left).
 
-Passi:
-  1. Triangolazione: ogni angolo, cliccato in 3-5 foto raddrizzate (CLIC), diventa un punto 3D con la DLT. Controllo: distanza in pixel tra il punto riproiettato e ogni clic.
-  2. Umeyama: similitudine x_metri = s R x_colmap + t dagli angoli triangolati a quelli misurati.
-     Controlli: scarto di ogni angolo in cm, lati e diagonali in cm, rapporto l2/l1 (non dipende dalla scala, quindi controlla la forma del rettangolo ricostruito).
-  3. Controlli indipendenti con i punti 3D di COLMAP (non usati per la similitudine): 
-     i punti del tavolo devono stare a z ~ 0, quelli del pavimento a -ALTEZZA, e attorno a ogni oggetto ci devono essere punti dove l'abbiamo misurato.
-  4. Uscite:
-     - data/<SEQ>/colmap/metrico/: lo stesso modello COLMAP (cameras.txt, images.txt, points3D.txt) in metri;
-     - export/<SEQ>_riferimento.npz: la similitudine e le misure (tavolo, pavimento, oggetti), per gli altri script;
-     - output/progetto/riferimento/metro.png: tavolo e oggetti misurati proiettati su due foto, per controllo a occhio.
+Steps:
+  1. Triangulation: each corner, clicked in 3-5 undistorted photos (CLIC), becomes a 3D point with the DLT. Check: distance in pixels between the reprojected point and each click.
+  2. Umeyama: similarity x_metres = s R x_colmap + t from the triangulated corners to the measured ones.
+     Checks: residual of each corner in cm, sides and diagonals in cm, ratio l2/l1 (it does not depend on the scale, so it checks the shape of the reconstructed rectangle).
+  3. Independent checks with the COLMAP 3D points (not used for the similarity):
+     the table points must be at z ~ 0, the floor ones at -ALTEZZA, and around each object there must be points where we measured it.
+  4. Outputs:
+     - data/<SEQ>/colmap/metrico/: the same COLMAP model (cameras.txt, images.txt, points3D.txt) in metres;
+     - export/<SEQ>_riferimento.npz: the similarity and the measurements (table, floor, objects), for the other scripts;
+     - output/progetto/riferimento/metro.png: measured table and objects projected on two photos, for a visual check.
 
-Ingressi: il modello raddrizzato di progetto.colmap.congiunto (telecamere PINHOLE, foto senza distorsione).
+Inputs: the undistorted model of progetto.colmap.congiunto (PINHOLE cameras, photos without distortion).
 
-Uso (ambiente cv, dalla cartella ml-hugs), dopo progetto.colmap.congiunto:
+Usage (cv environment, from the ml-hugs folder), after progetto.colmap.congiunto:
     python -m progetto.riferimento.metro
 """
 import os
@@ -37,22 +37,22 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 SEQ = "stanza2"
-MODELLO = f"data/{SEQ}/colmap/raddrizzate/sparse"   # la ricostruzione di colmap raddrizzata da congiunto.py (camera di tipo pinhole)
-IMMAGINI = f"data/{SEQ}/colmap/raddrizzate/images"  # i fotogrammi raddrizzatti che arrivano da congiunto.py
+MODELLO = f"data/{SEQ}/colmap/raddrizzate/sparse"   # the undistorted COLMAP reconstruction from congiunto.py (pinhole camera)
+IMMAGINI = f"data/{SEQ}/colmap/raddrizzate/images"  # the undistorted frames coming from congiunto.py
 USCITA = f"data/{SEQ}/colmap/metrico"
 
-# misure col metro, in cm
-L1 = 49.3          # lato corto del tavolo
-L2 = 129.0         # lato lungo del tavolo
-ALTEZZA = 74.0     # dal pavimento alla superficie del piano
-# oggetti: centro della base (x lungo l1 dal bordo davanti, y lungo l2 dal bordo destro) e dimensioni
-# (lungo x, lungo y, altezza); la scatola e il flacone hanno il lato lungo parallelo a l2
+# tape-measure measurements, in cm
+L1 = 49.3          # short side of the table
+L2 = 129.0         # long side of the table
+ALTEZZA = 74.0     # from the floor to the surface of the top
+# objects: centre of the base (x along l1 from the front edge, y along l2 from the right edge) and sizes
+# (along x, along y, height); the box and the bottle have the long side parallel to l2
 OGGETTI = {"scatola":   {"centro": (21.0, 29.7),  "dimensioni": (9.0, 10.6, 8.6)},
            "borraccia": {"centro": (21.0, 64.5),  "dimensioni": (7.0, 7.0, 26.4)},
            "flacone":   {"centro": (21.0, 99.3),  "dimensioni": (5.8, 9.5, 22.3)}}
 ANGOLI = {"AD": (0.0, 0.0), "FD": (49.3, 0.0), "AS": (0.0, 129.0), "FS": (49.3, 129.0)}
 
-# angoli del piano del tavolo cliccati (u, v) nelle immagini raddrizzate di A. dai click triangoleremo le posizioni in 3d dei vari angoli
+# corners of the table top clicked (u, v) in the undistorted images of A. From the clicks we will triangulate the 3D positions of the corners
 CLIC = {"AS": {"A/00000.png": (62, 1010), "A/02983.png": (130, 951), "A/02880.png": (4, 893),
                "A/00449.png": (45, 718), "A/03120.png": (482, 841)},
         "AD": {"A/00000.png": (1053, 1016), "A/02983.png": (832, 1388), "A/02880.png": (944, 1138),
@@ -62,186 +62,186 @@ CLIC = {"AS": {"A/00000.png": (62, 1010), "A/02983.png": (130, 951), "A/02880.pn
         "FD": {"A/00000.png": (985, 903), "A/00604.png": (727, 1505), "A/00693.png": (368, 1305)}}
 VISTE_CONTROLLO = ["A/00000.png", "A/00604.png"]
 
-# COLMAP salva le rotazioni come quaternioni (4 numeri), mentre per i calcoli servono matrici 3 × 3, quindi servono due funzioni di conversione.
+# COLMAP saves the rotations as quaternions (4 numbers), while the computations need 3 × 3 matrices, so two conversion functions are needed.
 
-# funzione per andare da quaternione a matrice di rotazione
+# function from quaternion to rotation matrix
 def rotazione(q):
     w, x, y, z = q
     return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
                      [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 
-#funzione per passare da matrice di rotazione a quaternione
+#function from rotation matrix to quaternion
 def quaternione(R):
     w = np.sqrt(max(1 + np.trace(R), 1e-12)) / 2
     q = np.array([w, (R[2, 1] - R[1, 2]) / (4 * w), (R[0, 2] - R[2, 0]) / (4 * w), (R[1, 0] - R[0, 1]) / (4 * w)])
     return q / np.linalg.norm(q)
 
 
-#  ------- lettura e traduzione dei dati di colmap, da testo a variabili usabili --------
+#  ------- reading and translating the COLMAP data, from text to usable variables --------
 
-# il file cameras.txt di colmap ha struttura:
+# the COLMAP file cameras.txt has the structure:
 #   CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[]
 #      1      PINHOLE  1080   1928   1580.2 1580.2 540.1 964.3
-camere = {}     # creo un dizionario vuoto
-for r in [l.split() for l in open(f"{MODELLO}/cameras.txt") if not l.startswith("#")]:       # apro file e leggo riga alla volta (solo quelle che non sono commentate e quindi iniziano con #). split spezza la riga dove ci sono spazi
-    fx, fy, cx, cy = map(float, r[4:8])   # prende gli elementi dal 4 al 7 e li salva come parametri, convertendoli comme float da testo
-    camere[int(r[0])] = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])         # int(r[0]) converte il numero della telecamera ("1") in intero, e diventa la chiave. il valore invece è la matrice K costruita con i parametri
+camere = {}     # I create an empty dictionary
+for r in [l.split() for l in open(f"{MODELLO}/cameras.txt") if not l.startswith("#")]:       # open the file and read one line at a time (only those that are not comments, i.e. that do not start with #). split breaks the line at the spaces
+    fx, fy, cx, cy = map(float, r[4:8])   # takes elements 4 to 7 and saves them as parameters, converting them from text to float
+    camere[int(r[0])] = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])         # int(r[0]) converts the camera number ("1") to an integer, and it becomes the key. The value is the matrix K built from the parameters
 
-# il file images.txt di colmap ha struttura:
+# the COLMAP file images.txt has the structure:
 #   IMAGE_ID, QW,  QX,   QY,  QZ,  TX,  TY, TZ,  CAMERA_ID,                             NAME POINTS2D[] as (X, Y, POINT3D_ID)
 #      1     0.71 0.02 -0.70 0.03 1.25 0.40 3.10      1       A/00000.png                512.3 801.7 1024 633.0 410.2 -1 ...
-#Prima riga (la "testa"): numero della foto, quaternione (4 numeri), traslazione (3 numeri), numero della telecamera, nome.
-#Seconda riga: tutti i punti 2D trovati nella foto, a gruppi di tre: x, y e il numero del punto 3D corrispondente (−1 se non corrisponde a nessuno).
-righe = [l.rstrip("\n") for l in open(f"{MODELLO}/images.txt") if not l.startswith("#")]        # Come prima legge il file saltando i commenti. Stavolta non spezza le righe: con rstrip("\n") toglie solo il carattere "a capo"
-teste, punti2d = righe[::2], righe[1::2]           # separa i due tipi di righe
-viste = {}                                         # dizionario che avrà struttura: nome -> (K, R, t): x_cam = R x + t (tutto ciò che serve per proiettare in quella foto)
+#First line (the "head"): photo number, quaternion (4 numbers), translation (3 numbers), camera number, name.
+#Second line: all the 2D points found in the photo, in groups of three: x, y and the number of the corresponding 3D point (−1 if it corresponds to none).
+righe = [l.rstrip("\n") for l in open(f"{MODELLO}/images.txt") if not l.startswith("#")]        # As before it reads the file skipping the comments. This time it does not split the lines: with rstrip("\n") it only removes the newline character
+teste, punti2d = righe[::2], righe[1::2]           # separates the two kinds of lines
+viste = {}                                         # dictionary with structure: name -> (K, R, t): x_cam = R x + t (everything needed to project into that photo)
 for r in teste:
-    r = r.split()       #Scorre le teste e spezza ognuna sugli spazi
-    viste[r[9]] = (camere[int(r[8])], rotazione(list(map(float, r[1:5]))), np.array(list(map(float, r[5:8]))))      # si prende tramite id la K dal dizionario di prima, la rotazione convertita poi in matrice, la traslazione
+    r = r.split()       #Runs over the heads and splits each one at the spaces
+    viste[r[9]] = (camere[int(r[8])], rotazione(list(map(float, r[1:5]))), np.array(list(map(float, r[5:8]))))      # take via the id the K from the previous dictionary, the rotation then converted to a matrix, the translation
 
-# il file points3D.txt di colmap ha struttura:
+# the COLMAP file points3D.txt has the structure:
 #   POINT3D_ID, X,    Y,   Z,   R,  G,  B, ERROR,    TRACK[] as (IMAGE_ID, POINT2D_IDX)
 #     1024     0.82 -0.31 2.95 143 120  98 0.41             1 17 2 23 5 40
-p3 = [l.split() for l in open(f"{MODELLO}/points3D.txt") if not l.startswith("#")]      # Legge le righe senza commenti e le spezza
-xyz = np.array([[float(v) for v in r[1:4]] for r in p3])            # Per ogni riga r prende r[1:4], cioè X, Y, Z, li converte in decimali, e mette tutto in un array numpy. xyz è una matrice con una riga per punto e 3 colonne
+p3 = [l.split() for l in open(f"{MODELLO}/points3D.txt") if not l.startswith("#")]      # Reads the lines without comments and splits them
+xyz = np.array([[float(v) for v in r[1:4]] for r in p3])            # For each line r it takes r[1:4], i.e. X, Y, Z, converts them to decimals, and puts everything in a numpy array. xyz is a matrix with one row per point and 3 columns
 
-# Dopo la lettura del modello sono in memoria:
-#   camere    numero della telecamera -> matrice K (focali e centro, in pixel); una per A e una per B
-#   teste     prima riga di ogni foto in images.txt (numero, quaternione, traslazione, telecamera, nome),  tenuta per riscriverla in metri nel passo 4
-#   punti2d   seconda riga di ogni foto in images.txt (punti 2D e punti 3D corrispondenti), copiata identica nel passo 4
-#   viste     nome della foto -> (K, R, t), con x_cam = R x + t (t non e' la posizione del telefono: C = -R^T t)
-#   p3        righe di points3D.txt spezzate, per riscriverle nel passo 4 con le coordinate in metri
-#   xyz       coordinate dei punti 3D in unita' di COLMAP, una riga per punto (N x 3)
+# After reading the model, in memory there are:
+#   camere    camera number -> matrix K (focal lengths and centre, in pixels); one for A and one for B
+#   teste     first line of each photo in images.txt (number, quaternion, translation, camera, name), kept to rewrite it in metres in step 4
+#   punti2d   second line of each photo in images.txt (2D points and corresponding 3D points), copied unchanged in step 4
+#   viste     photo name -> (K, R, t), with x_cam = R x + t (t is not the position of the phone: C = -R^T t)
+#   p3        lines of points3D.txt split, to rewrite them in step 4 with the coordinates in metres
+#   xyz       coordinates of the 3D points in COLMAP units, one row per point (N x 3)
 
 
-# calcola dove cade il punto 3D triangolato in quella foto;
+# computes where the triangulated 3D point falls in that photo;
 def proietta(nome, X):
     K, R, t = viste[nome]
     q = (X @ R.T + t) @ K.T
     return q[:, :2] / q[:, 2:]
 
 
-# ---------- 1. triangolazione DLT degli angoli ----------
-angoli_c = {}     # Un dizionario vuoto per i risultati: nome dell'angolo → punto 3D in unità di COLMAP
+# ---------- 1. DLT triangulation of the corners ----------
+angoli_c = {}     # An empty dictionary for the results: corner name → 3D point in COLMAP units
 print("1. angoli triangolati (scarto di riproiezione per vista, px)")
-for nome_angolo, clic in CLIC.items():                # Scorre i quattro angoli.
-    A = []                                            # A è una lista vuota che raccoglierà le equazioni
-    for nome, (u, v) in clic.items():                 # Per ogni foto in cui l'angolo è cliccato prende i pixel del clic, u e v
-        K, R, t = viste[nome]                         # prende dal dizionario viste la telecamera di quella foto: K, R, t;
-        P = K @ np.hstack([R, t[:, None]])            # costruisce la matrice di proiezione 3x4
-        A += [u * P[2] - P[0], v * P[2] - P[1]]       # le due equazioni di quel click che dicono coordinata pixel da coordinata 3d   u = P0 X / P2 X, v = P1 X / P2 X
+for nome_angolo, clic in CLIC.items():                # Runs over the four corners.
+    A = []                                            # A is an empty list that will collect the equations
+    for nome, (u, v) in clic.items():                 # For each photo in which the corner is clicked it takes the pixels of the click, u and v
+        K, R, t = viste[nome]                         # takes from the viste dictionary the camera of that photo: K, R, t;
+        P = K @ np.hstack([R, t[:, None]])            # builds the 3x4 projection matrix
+        A += [u * P[2] - P[0], v * P[2] - P[1]]       # the two equations of that click that give the pixel coordinate from the 3D coordinate   u = P0 X / P2 X, v = P1 X / P2 X
     
-    X = np.linalg.svd(np.array(A))[2][-1]             # Qui si risolve il sistema di tutte le equazioni di tutti i punti
-    # Il sistema da risolvere è A · X = 0.
-    # La soluzione X = 0 non serve (non è un punto). Si cerca allora un vettore X di lunghezza 1 che renda A · X il più piccolo possibile.
-    # La SVD dà proprio questo: scompone A in U, S, Vᵀ, e l'ultima riga di Vᵀ è il vettore che A "schiaccia" di più. [2] prende Vᵀ (il terzo risultato della SVD), [-1] la sua ultima riga.
-    angoli_c[nome_angolo] = X[:3] / X[3]              # X è in coordinate omogenee quindi dividiamo per w
-    scarti = [np.linalg.norm(proietta(n, angoli_c[nome_angolo][None])[0] - np.array(uv)) for n, uv in clic.items()]  #     # controllo: dopo aver trovato posizione 3d di angolo, lo riproietto in 2d e misuro distanza da pixel
+    X = np.linalg.svd(np.array(A))[2][-1]             # Here the system of all the equations of all the points is solved
+    # The system to solve is A · X = 0.
+    # The solution X = 0 is useless (it is not a point). So we look for a vector X of length 1 that makes A · X as small as possible.
+    # The SVD gives exactly this: it decomposes A into U, S, Vᵀ, and the last row of Vᵀ is the vector that A "squashes" the most. [2] takes Vᵀ (the third output of the SVD), [-1] its last row.
+    angoli_c[nome_angolo] = X[:3] / X[3]              # X is in homogeneous coordinates, so we divide by w
+    scarti = [np.linalg.norm(proietta(n, angoli_c[nome_angolo][None])[0] - np.array(uv)) for n, uv in clic.items()]  #     # check: after finding the 3D position of the corner, I reproject it to 2D and measure the distance from the pixel
     print(f"   {nome_angolo}: {len(clic)} viste, scarti {np.round(scarti, 1)}")
 
 
-# ---------- 2. Umeyama verso le misure ----------
-# ora ho sia i punti triangolati in unità di colmap che quelli misurati rispetto a sis di riferimento scelto
-# dobbiamo cerca la trasformazione che porta i primi sui secondi: x_metri = s · R · x_colmap + t
-nomi_angoli = list(ANGOLI)                                        # lista ordinata degli angoli
-A = np.array([angoli_c[n] for n in nomi_angoli])                  # i quattro angoli triangolati, una riga per angolo, in unità di COLMAP
-B = np.array([[ANGOLI[n][0], ANGOLI[n][1], 0.0] for n in nomi_angoli]) / 100     # gli stessi angoli come li vogliamo, cioè le coordinate di ANGOLI in cm con z = 0 aggiunta, divise per 100 per passare in metri.
-ma, mb = A.mean(0), B.mean(0)                                     # trovo baricentri. Lavorando con A - ma e B - mb, cioè i punti visti dal proprio centro, la traslazione sparisce dal problema: restano solo rotazione e scala.
-U, S, Vt = np.linalg.svd((B - mb).T @ (A - ma) / len(A))          # svd di matrice di covarianza incrociata
-D = np.eye(3); D[2, 2] = np.sign(np.linalg.det(U @ Vt))           # impedisco le riflessioni
-Ru = U @ D @ Vt                                                   # calcolo rotazione come  U · Vᵀ 
-s = np.trace(np.diag(S) @ D) / ((A - ma) ** 2).sum(1).mean()      # La scala è un rapporto tra la somma dei valori di S (quanto i punti di B "si estendono" lungo le direzioni di A, una volta ruotati) e la dispersione dei punti di A (la distanza media al quadrato dal loro centro).
-tu = mb - s * Ru @ ma                                             # La traslazione: ora che rotazione e scala sono note, è quella che porta il centro di A, scalato e ruotato, sul centro di B.
-metri = lambda X: s * X @ Ru.T + tu                               # metri è una piccola funzione che applica la similitudine a qualsiasi insieme di punti
-angoli_m = metri(A)                                               # applichiamo subito la funzione agli angoli triangolati: angoli_m sono gli angoli in metri, da confrontare con le misure.
+# ---------- 2. Umeyama towards the measurements ----------
+# now I have both the triangulated points in COLMAP units and the ones measured in the chosen reference frame
+# we must find the transformation that brings the former onto the latter: x_metres = s · R · x_colmap + t
+nomi_angoli = list(ANGOLI)                                        # ordered list of the corners
+A = np.array([angoli_c[n] for n in nomi_angoli])                  # the four triangulated corners, one row per corner, in COLMAP units
+B = np.array([[ANGOLI[n][0], ANGOLI[n][1], 0.0] for n in nomi_angoli]) / 100     # the same corners as we want them, i.e. the coordinates of ANGOLI in cm with z = 0 added, divided by 100 to get metres.
+ma, mb = A.mean(0), B.mean(0)                                     # find the centroids. Working with A - ma and B - mb, i.e. the points seen from their own centre, the translation disappears from the problem: only rotation and scale remain.
+U, S, Vt = np.linalg.svd((B - mb).T @ (A - ma) / len(A))          # SVD of the cross-covariance matrix
+D = np.eye(3); D[2, 2] = np.sign(np.linalg.det(U @ Vt))           # prevent reflections
+Ru = U @ D @ Vt                                                   # rotation computed as  U · Vᵀ
+s = np.trace(np.diag(S) @ D) / ((A - ma) ** 2).sum(1).mean()      # The scale is a ratio between the sum of the values of S (how much the points of B "extend" along the directions of A, once rotated) and the spread of the points of A (the mean squared distance from their centre).
+tu = mb - s * Ru @ ma                                             # The translation: now that rotation and scale are known, it is the one that brings the centre of A, scaled and rotated, onto the centre of B.
+metri = lambda X: s * X @ Ru.T + tu                               # metri is a small function that applies the similarity to any set of points
+angoli_m = metri(A)                                               # we immediately apply the function to the triangulated corners: angoli_m are the corners in metres, to compare with the measurements.
 
-# controllo angoli
-print(f"2. similitudine: 1 unita' di COLMAP = {100 * s:.2f} cm")  # Stampa la scala trovata
-for n, a, b in zip(nomi_angoli, angoli_m, B):   # zip scorre insieme i tre elenchi: nome, angolo trasformato, angolo misurato. Per ognuno stampa le due posizioni in cm e la distanza tra loro.
+# corner check
+print(f"2. similitudine: 1 unita' di COLMAP = {100 * s:.2f} cm")  # Prints the scale found
+for n, a, b in zip(nomi_angoli, angoli_m, B):   # zip runs over the three lists together: name, transformed corner, measured corner. For each it prints the two positions in cm and the distance between them.
     print(f"   {n}: triangolato {np.round(a * 100, 1)} cm, misurato {np.round(b * 100, 1)} cm, "f"scarto {np.linalg.norm(a - b) * 100:.1f} cm")
-# controllo lati e diagonali
-lato = lambda p, q: np.linalg.norm(angoli_c[p] - angoli_c[q]) * s * 100   # la distanza tra due angoli triangolati, moltiplicata per la scala e per 100, cioè la lunghezza di quel lato in cm
+# check of sides and diagonals
+lato = lambda p, q: np.linalg.norm(angoli_c[p] - angoli_c[q]) * s * 100   # the distance between two triangulated corners, multiplied by the scale and by 100, i.e. the length of that side in cm
 print(f"   lati (cm): l1 davanti {lato('AD', 'FD'):.1f} e a sinistra {lato('AS', 'FS'):.1f} (misurato {L1:.1f}); "f"l2 davanti {lato('AD', 'AS'):.1f} e dietro {lato('FD', 'FS'):.1f} (misurato {L2:.1f})")
 print(f"   diagonali (cm): {lato('AD', 'FS'):.1f} e {lato('FD', 'AS'):.1f} (rettangolo misurato: {np.hypot(L1, L2):.1f})")
-# controllo forma
-# Divide la somma dei due lati lunghi per la somma dei due lati corti. In questa divisione la scala s compare sopra e sotto, quindi si semplifica: il rapporto dipende solo dalla triangolazione, non da Umeyama
-# distinguere due tipi di problema:
-# rapporto giusto, lati sbagliati tutti nella stessa proporzione (sbagliata la scala)
-# rapporto sbagliato: la forma stessa del rettangolo ricostruito non torna
+# shape check
+# Divides the sum of the two long sides by the sum of the two short sides. In this division the scale s appears above and below, so it cancels: the ratio depends only on the triangulation, not on Umeyama
+# to distinguish two kinds of problem:
+# right ratio, sides all wrong in the same proportion (the scale is wrong)
+# wrong ratio: the very shape of the reconstructed rectangle is off
 print(f"   rapporto l2/l1 (senza scala): {(lato('AD', 'AS') + lato('FD', 'FS')) / (lato('AD', 'FD') + lato('AS', 'FS')):.3f} "f"(misurato {L2 / L1:.3f})")
 
 
-# ---------- 3. controlli con i punti sparsi ----------
-# la trasformazione è stata calcolata solo con i 4 angoli del tavolo. Ora la si applica a tutti i punti 3D di COLMAP e si guarda se finiscono dove devono.
-P = metri(xyz)                    # trasformo tutti punti di colmap in metri
+# ---------- 3. checks with the sparse points ----------
+# the transformation was computed only with the 4 corners of the table. Now it is applied to all the COLMAP 3D points and we check whether they end up where they should.
+P = metri(xyz)                    # transform all the COLMAP points to metres
 
-#controllo piano del tavolo
-sul_tavolo = ((P[:, 0] > 0.02) & (P[:, 0] < L1 / 100 - 0.02) & (P[:, 1] > 0.02) & (P[:, 1] < L2 / 100 - 0.02) & (np.abs(P[:, 2]) < 0.03)) # maschera vero falso che dice lle condizioni per cui un punto è sul tavolo
-vicini = P[sul_tavolo]            # punti sul tavolo
-for _ in range(3):                # troviamo il vero piano passante per quei punti ai minimi quadrati
-    c = vicini.mean(0)            # centro dei punti
-    n = np.linalg.svd(vicini - c, full_matrices=False)[2][-1]   # normale del piano con svd (prendo direzione di minor variazione)
-    n = n if n[2] > 0 else -n     # per avere normale sempre verso l'alto
-    d = (vicini - c) @ n          # distanza di ogni punto dal piano
-    vicini = vicini[np.abs(d) < 2.5 * d.std() + 1e-9]   # tengo solo punti a distanza definita
-# stampo inclinazione (l'angolo tra la normale trovata e l'asse z), che deve essere vicina a zero, e l'altezza del piano al centro, che deve essere vicino a 0
+#check of the table plane
+sul_tavolo = ((P[:, 0] > 0.02) & (P[:, 0] < L1 / 100 - 0.02) & (P[:, 1] > 0.02) & (P[:, 1] < L2 / 100 - 0.02) & (np.abs(P[:, 2]) < 0.03)) # true/false mask with the conditions for a point to be on the table
+vicini = P[sul_tavolo]            # points on the table
+for _ in range(3):                # find the real plane through those points by least squares
+    c = vicini.mean(0)            # centre of the points
+    n = np.linalg.svd(vicini - c, full_matrices=False)[2][-1]   # normal of the plane with SVD (take the direction of least variation)
+    n = n if n[2] > 0 else -n     # to always have the normal pointing up
+    d = (vicini - c) @ n          # distance of each point from the plane
+    vicini = vicini[np.abs(d) < 2.5 * d.std() + 1e-9]   # keep only points within a set distance
+# print the tilt (the angle between the normal found and the z axis), which must be close to zero, and the height of the plane at the centre, which must be close to 0
 print(f"3. piano del tavolo dai punti sparsi ({len(vicini)} punti): {np.degrees(np.arccos(n[2])):.2f} gradi da z, "f"altezza al centro {c[2] * 1000:+.1f} mm")
 
-# controllo il pavimento
-sotto = P[(P[:, 2] < -ALTEZZA / 100 + 0.10) & (P[:, 2] > -ALTEZZA / 100 - 0.10) & (np.linalg.norm(P[:, :2] - [L1 / 200, L2 / 200], axis=1) < 2.0)]  # punti che devono stare sul pavimento (a circa -74c, di altezza e distanza orizzontale di meno di 2,)
-# Stampa la mediana delle altezze di questi punti, in cm. deve venire circa -74cm
+# check of the floor
+sotto = P[(P[:, 2] < -ALTEZZA / 100 + 0.10) & (P[:, 2] > -ALTEZZA / 100 - 0.10) & (np.linalg.norm(P[:, :2] - [L1 / 200, L2 / 200], axis=1) < 2.0)]  # points that should be on the floor (at about -74 cm height and with a horizontal distance of less than 2)
+# Prints the median of the heights of these points, in cm. It should be about -74 cm
 print(f"   pavimento: mediana delle altezze dei punti entro 10 cm da -{ALTEZZA:.0f} cm ({len(sotto)} punti): "f"{np.median(sotto[:, 2]) * 100:.1f} cm")
 
-# controllo oggetti
+# check of the objects
 for nome, o in OGGETTI.items():
-    cx, cy = o["centro"]; dx, dy, h = o["dimensioni"]  # per ognuno dei tre oggetti, prende il centro misurato (in cm) e le dimensioni.
-    # solo il centro: l'altezza dai punti sparsi non e' affidabile (punti spuri sopra gli oggetti), la misura localizza.py
-    attorno = P[(np.linalg.norm(P[:, :2] - [cx / 100, cy / 100], axis=1) < 0.12) & (P[:, 2] > 0.01) & (P[:, 2] < h / 100)]      #  i punti che dovrebbero stare sull'oggetto (distanza su x < 12, sopra il tavolo di 1cm, sotto altezza oggetto)
-    if len(attorno):                # se ci sono punti che soddisfano le condizioni definite
-        m = np.median(attorno, 0)   # ne calcola la mediana
-        # stampa x e y in cm accanto a quelli misurati. Se l'oggetto è stato misurato bene e la trasformazione è giusta, i due centri devono essere vicini,
+    cx, cy = o["centro"]; dx, dy, h = o["dimensioni"]  # for each of the three objects, it takes the measured centre (in cm) and the sizes.
+    # centre only: the height from the sparse points is not reliable (spurious points above the objects), localizza.py measures it
+    attorno = P[(np.linalg.norm(P[:, :2] - [cx / 100, cy / 100], axis=1) < 0.12) & (P[:, 2] > 0.01) & (P[:, 2] < h / 100)]      #  the points that should be on the object (distance on x < 12, 1 cm above the table, below the object height)
+    if len(attorno):                # if there are points that satisfy the defined conditions
+        m = np.median(attorno, 0)   # computes their median
+        # prints x and y in cm next to the measured ones. If the object was measured well and the transformation is right, the two centres must be close,
         print(f"   {nome}: {len(attorno)} punti sopra il tavolo entro 12 cm e sotto la sua altezza; centro (mediana) "f"x {m[0] * 100:.1f}, y {m[1] * 100:.1f} cm (misurato {cx:.1f}, {cy:.1f})")
 
 
-# ---------- 4. uscite ----------
-# ora che la trasformazione è trovata e controllata, la si applica davvero e si scrivono i risultati su disco.
-# Una telecamera di COLMAP dice come passare da un punto del mondo al sistema della telecamera.  Serve la telecamera che faccia lo stesso lavoro partendo da x_m.
-os.makedirs(USCITA, exist_ok=True)                               # Crea la cartella colmap/metrico/
-shutil.copy(f"{MODELLO}/cameras.txt", f"{USCITA}/cameras.txt")   # copia cameras.txt così com'è: le K restano uguali
+# ---------- 4. outputs ----------
+# now that the transformation has been found and checked, it is actually applied and the results are written to disk.
+# A COLMAP camera says how to go from a world point to the camera frame. We need the camera that does the same job starting from x_m.
+os.makedirs(USCITA, exist_ok=True)                               # Creates the folder colmap/metrico/
+shutil.copy(f"{MODELLO}/cameras.txt", f"{USCITA}/cameras.txt")   # copies cameras.txt as it is: the K matrices stay the same
 
-# riscrive camera in formato metri
-with open(f"{USCITA}/images.txt", "w") as f:                     # Apre in scrittura il nuovo images.txt
-    f.write(f"# Immagini di {MODELLO} portate in metri da progetto/riferimento/metro.py\n")  # ci mette in testa un commento che dice da dove viene. COLMAP e i nostri lettori saltano le righe con #
-    for testa, pt in zip(teste, punti2d):                        # Scorre le foto, con le due righe di ognuna insieme
+# rewrites the cameras in metres
+with open(f"{USCITA}/images.txt", "w") as f:                     # Opens the new images.txt for writing
+    f.write(f"# Immagini di {MODELLO} portate in metri da progetto/riferimento/metro.py\n")  # puts at the top a comment that says where it comes from. COLMAP and our readers skip the lines with #
+    for testa, pt in zip(teste, punti2d):                        # Runs over the photos, with the two lines of each together
         r = testa.split()
-        _, R, t = viste[r[9]]                                    # Dalla testa prende il nome (r[9]) e con il nome recupera dal dizionario viste la sua R e la sua t.
-        # telecamere: x_cam = R x_c + t, con x_c = Ru^T (x_m - tu) / s; moltiplicando la telecamera per s (la proiezione non cambia): R' = R Ru^T, t' = s t - R' tu
-        # parametri della nuova camera colmap metrica
+        _, R, t = viste[r[9]]                                    # From the head it takes the name (r[9]) and with the name it gets its R and t from the viste dictionary.
+        # cameras: x_cam = R x_c + t, with x_c = Ru^T (x_m - tu) / s; multiplying the camera by s (the projection does not change): R' = R Ru^T, t' = s t - R' tu
+        # parameters of the new metric COLMAP camera
         R2 = R @ Ru.T
         t2 = s * t - R2 @ tu
-        f.write(" ".join([r[0], *[str(float(v)) for v in quaternione(R2)], *[str(float(v)) for v in t2], r[8], r[9]]) + "\n" + pt + "\n")   # Riscrive la foto nel formato di COLMAP (numero foto, rotazione, traslazione, telecamera e nome)
+        f.write(" ".join([r[0], *[str(float(v)) for v in quaternione(R2)], *[str(float(v)) for v in t2], r[8], r[9]]) + "\n" + pt + "\n")   # Rewrites the photo in COLMAP format (photo number, rotation, translation, camera and name)
 
-# riscrive punti in formato metri
-with open(f"{USCITA}/points3D.txt", "w") as f:                   # Apre in scrittura il nuovo points3d.txt
-    f.write(f"# Punti di {MODELLO} portati in metri da progetto/riferimento/metro.py\n")    # commento come prima
+# rewrites the points in metres
+with open(f"{USCITA}/points3D.txt", "w") as f:                   # Opens the new points3d.txt for writing
+    f.write(f"# Punti di {MODELLO} portati in metri da progetto/riferimento/metro.py\n")    # comment as before
     for r, X in zip(p3, P):
-        f.write(" ".join([r[0], *[str(float(v)) for v in X], *r[4:]]) + "\n")               # r[0]: il numero, uguale,le coordinate in metri, r[4:]: tutto il resto della riga originale
+        f.write(" ".join([r[0], *[str(float(v)) for v in X], *r[4:]]) + "\n")               # r[0]: the number, unchanged, the coordinates in metres, r[4:]: all the rest of the original line
 
-# Salva in un archivio .npz tutto quello che gli altri script devono sapere, ognuno con il suo nome
+# Saves in an .npz archive everything the other scripts need to know, each with its own name
 np.savez(f"export/{SEQ}_riferimento.npz", 
-         scala=s, rotazione=Ru, traslazione=tu, cm_per_unita=100.0, cm_per_unita_colmap=100 * s,      # TRASLAZIONE: s, Ru, tu (nel caso servisse portare in metri qualcos'altro di COLMAP); nel mondo nuovo 1 unità = 100 cm, quanto valeva un'unità del COLMAP originale, 
-         angoli=angoli_m, nomi_angoli=np.array(nomi_angoli), normale_tavolo=np.array([0, 0, 1.0]), punto_tavolo=np.zeros(3), quota_pavimento=-ALTEZZA / 100,  lato_corto=L1 / 100, lato_lungo=L2 / 100,  # TAVOLO e PAVIMENTO
-         oggetti=np.array(list(OGGETTI)), centri_oggetti=np.array([[o["centro"][0] / 100, o["centro"][1] / 100, 0] for o in OGGETTI.values()]),          dimensioni_oggetti=np.array([o["dimensioni"] for o in OGGETTI.values()]) / 100) # OGGETTI
+         scala=s, rotazione=Ru, traslazione=tu, cm_per_unita=100.0, cm_per_unita_colmap=100 * s,      # TRANSFORMATION: s, Ru, tu (in case something else from COLMAP has to be brought to metres); in the new world 1 unit = 100 cm, how much a unit of the original COLMAP was worth,
+         angoli=angoli_m, nomi_angoli=np.array(nomi_angoli), normale_tavolo=np.array([0, 0, 1.0]), punto_tavolo=np.zeros(3), quota_pavimento=-ALTEZZA / 100,  lato_corto=L1 / 100, lato_lungo=L2 / 100,  # TABLE and FLOOR
+         oggetti=np.array(list(OGGETTI)), centri_oggetti=np.array([[o["centro"][0] / 100, o["centro"][1] / 100, 0] for o in OGGETTI.values()]),          dimensioni_oggetti=np.array([o["dimensioni"] for o in OGGETTI.values()]) / 100) # OBJECTS
 print(f"4. modello in metri in {USCITA}/, riferimento in export/{SEQ}_riferimento.npz")
 
 
 
-# immagine di controllo: angoli misurati (rettangolo) e oggetti misurati (scatole) proiettati
+# check image: measured corners (rectangle) and measured objects (boxes) projected
 fig, riquadri = plt.subplots(1, len(VISTE_CONTROLLO), figsize=(8 * len(VISTE_CONTROLLO), 14))
 for riquadro, nome in zip(riquadri, VISTE_CONTROLLO):
     K, R, t = viste[nome]
-    R2, t2 = R @ Ru.T, s * t - R @ Ru.T @ tu                          # telecamera in metri
+    R2, t2 = R @ Ru.T, s * t - R @ Ru.T @ tu                          # camera in metres
     pr = lambda X: (lambda q: q[:, :2] / q[:, 2:])((X @ R2.T + t2) @ K.T)
     riquadro.imshow(imageio.imread(f"{IMMAGINI}/{nome}"))
     giro = B[[0, 1, 3, 2, 0]]                                         # AD, FD, FS, AS, AD

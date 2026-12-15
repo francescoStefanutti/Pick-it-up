@@ -1,22 +1,22 @@
 """
-controlla_sagome.py - controllo per fotogramma dell'avatar SMPL che HUGS usera' (sequenza persona, video C).
+controlla_sagome.py - per-frame check of the SMPL avatar that HUGS will use (persona sequence, video C).
 
-Per ogni fotogramma:
-  1. sagoma: la mesh SMPL di 4d_humans/smpl_optimized_aligned_scale.npz (x = scala * SMPL + spostamento), proiettata
-     con la telecamera di COLMAP e riempita triangolo per triangolo; IoU con la maschera della persona
-     (4d_humans/sam_segmentations). La scala unica non cambia la proiezione: l'IoU misura posa e posizione nell'immagine;
-  2. lato: angolo orizzontale tra la direzione in cui guarda il corpo e la telecamera
-     (0 = di fronte, 180 = di spalle, positivo = si vede il fianco sinistro).
-Con VECCHIO (un altro .npz, per esempio le pose di ROMP) calcola anche la sua sagoma e il suo IoU e le disegna in blu.
-CARTELLA_4D (default 4d_humans) e' la cartella del .npz da controllare e delle maschere.
-Scrive <CARTELLA_4D>/excluded_frames.txt (fotogrammi con IoU < SOGLIA_IOU, aggiunti a quelli gia' esclusi) e
-controllo_sagome.txt, e l'immagine di controllo output/progetto/persona/controllo_sagome.jpg:
-  - righe di fotogrammi (FOTOGRAMMI): foto con il bordo della maschera (verde), la sagoma SMPL (rosso) e quella di
-    VECCHIO (bordo blu);
-  - vista dall'alto: telecamere e bacino dell'avatar prima (VECCHIO, il .npz con le scale di NeuMan) e dopo.
+For each frame:
+  1. silhouette: the SMPL mesh of 4d_humans/smpl_optimized_aligned_scale.npz (x = scale * SMPL + translation), projected
+     with the COLMAP camera and filled triangle by triangle; IoU with the person mask
+     (4d_humans/sam_segmentations). The single scale does not change the projection: the IoU measures pose and position in the image;
+  2. side: horizontal angle between the direction the body faces and the camera
+     (0 = facing it, 180 = from behind, positive = the left side is visible).
+With VECCHIO (another .npz, for example the ROMP poses) it also computes its silhouette and its IoU and draws them in blue.
+CARTELLA_4D (default 4d_humans) is the folder of the .npz to check and of the masks.
+Writes <CARTELLA_4D>/excluded_frames.txt (frames with IoU < SOGLIA_IOU, added to those already excluded) and
+controllo_sagome.txt, and the check image output/progetto/persona/controllo_sagome.jpg:
+  - rows of frames (FOTOGRAMMI): photo with the border of the mask (green), the SMPL silhouette (red) and that of
+    VECCHIO (blue border);
+  - top view: cameras and avatar pelvis before (VECCHIO, the .npz with the NeuMan scales) and after.
 
-Uso (ambiente hugs, dalla cartella ml-hugs):
-    SEQ=persona VECCHIO=<npz di prima> python -m progetto.persona.controlla_sagome
+Usage (hugs environment, from the ml-hugs folder):
+    SEQ=persona VECCHIO=<previous npz> python -m progetto.persona.controlla_sagome
 """
 import os
 
@@ -40,7 +40,7 @@ FOTOGRAMMI = [int(x) for x in os.environ.get("FOTOGRAMMI", "10,30,45,60,120,170,
 d = f"data/neuman/dataset/{SEQ}"
 os.makedirs("output/progetto/persona", exist_ok=True)
 
-# telecamere di COLMAP (PINHOLE, una sola): mondo -> telecamera e centro
+# COLMAP cameras (PINHOLE, a single one): world -> camera and centre
 cam = [l.split() for l in open(f"{d}/sparse/cameras.txt") if not l.startswith("#")][0]
 L, A = int(cam[2]), int(cam[3])
 fx, fy, cx, cy = map(float, cam[4:8])
@@ -55,7 +55,7 @@ giu = np.mean([viste[n][0].T @ [0, 1, 0] for n in nomi], 0); giu /= np.linalg.no
 
 
 def avatar(percorso):
-    """Vertici dell'avatar nella scena per ogni fotogramma (x = scala * SMPL + spostamento), bacino, direzione del corpo."""
+    """Vertices of the avatar in the scene for each frame (x = scale * SMPL + translation), pelvis, body direction."""
     p = np.load(percorso)
     smpl = SMPL(SMPL_PATH)
     with torch.no_grad():
@@ -74,18 +74,18 @@ if VECCHIO:
 
 
 def proietta(vv, R, t):
-    """Sagoma della mesh (vertici nella scena) con la telecamera R, t."""
+    """Silhouette of the mesh (vertices in the scene) with the camera R, t."""
     pc = vv @ R.T + t
     uv = np.stack([fx * pc[:, 0] / pc[:, 2] + cx, fy * pc[:, 1] / pc[:, 2] + cy], 1)
     sag = np.zeros((A, L), np.uint8)
-    tri = np.round(uv[facce] * 4).astype(np.int32)              # 2 bit di precisione sotto il pixel
-    for tr in tri[(pc[facce, 2] > 0).all(1)]:                  # uno alla volta: fillPoly con piu' poligoni
-        cv2.fillConvexPoly(sag, tr, 1, shift=2)                 # sovrapposti lascia buchi (regola pari-dispari)
+    tri = np.round(uv[facce] * 4).astype(np.int32)              # 2 bits of sub-pixel precision
+    for tr in tri[(pc[facce, 2] > 0).all(1)]:                  # one at a time: fillPoly with several overlapping
+        cv2.fillConvexPoly(sag, tr, 1, shift=2)                 # polygons leaves holes (even-odd rule)
     return sag
 
 
 def angolo_lato(c, b, av, si):
-    """Angolo orizzontale tra davanti del corpo e direzione verso la telecamera (positivo: fianco sinistro)."""
+    """Horizontal angle between the front of the body and the direction towards the camera (positive: left side)."""
     o = lambda u: u - (u @ giu) * giu
     vc, av, si = o(c - b), o(av), o(si)
     return np.degrees(np.arctan2(vc @ si / np.linalg.norm(si), vc @ av / np.linalg.norm(av)))
@@ -107,7 +107,7 @@ for k, nome in enumerate(nomi):
         sagome[int(nome[:-4])] = (sag, msk, sag_v)
 iou, lato, iou_v, lato_v = map(np.array, (iou, lato, iou_v, lato_v))
 
-# fotogrammi esclusi: quelli gia' nel file (scritti da neuman_a_hugs.py) piu' quelli con IoU basso
+# excluded frames: those already in the file (written by neuman_a_hugs.py) plus those with low IoU
 fe = f"{d}/{CARTELLA_4D}/excluded_frames.txt"
 gia = set(np.atleast_1d(np.loadtxt(fe, dtype=int)).tolist()) if os.path.exists(fe) and os.path.getsize(fe) else set()
 esclusi = sorted(gia | {int(n[:-4]) for n, x in zip(nomi, iou) if x < SOGLIA_IOU})
@@ -134,7 +134,7 @@ righe = [f"{SEQ}: {len(nomi)} fotogrammi, scala {scala.min():.3f}-{scala.max():.
 open(f"{d}/{NOME}.txt", "w").write("\n".join(righe) + "\n")
 print("\n".join(righe[:6 if VECCHIO else 5]))
 
-# immagine di controllo
+# check image
 fig = plt.figure(figsize=(4 * len(sagome), 13))
 for j, (i, (sag, msk, sag_v)) in enumerate(sorted(sagome.items())):
     img = cv2.cvtColor(cv2.imread(f"{d}/images/{i:05d}.png"), cv2.COLOR_BGR2RGB)
@@ -146,7 +146,7 @@ for j, (i, (sag, msk, sag_v)) in enumerate(sorted(sagome.items())):
     ax = fig.add_subplot(2, len(sagome), j + 1); ax.imshow(img); ax.axis("off")
     ax.set_title(f"{i}: IoU {iou[k]:.2f}" + (f" (blu {iou_v[k]:.2f})" if VECCHIO else "") + f", lato {lato[k]:+.0f}°",
                  fontsize=10)
-e1 = np.cross(giu, [1.0, 0, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(giu, e1)   # piano orizzontale
+e1 = np.cross(giu, [1.0, 0, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(giu, e1)   # horizontal plane
 piatto = lambda P: np.stack([P @ e1, P @ e2], -1)
 C = piatto(np.array([viste[n][2] for n in nomi]))
 ax = fig.add_subplot(2, 2, 3)

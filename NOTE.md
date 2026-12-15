@@ -49,9 +49,9 @@ Il diario condiviso più leggibile è il documento "Diario di lavoro: progetto G
 - Problemi e soluzioni: nessuno; login dal browser una volta sola. Privato e non fork, perché il fork di un repository pubblico è per forza pubblico.
 - Prossimo passo: invitare la compagna di gruppo come collaboratrice; lei clona con `git clone --recursive`.
 
-## 2026-11-11 · Commit senza coautore, README e nuova struttura
-- Cosa: tolte le righe `Co-Authored-By` dai 4 commit già inviati (solo messaggi, codice identico) e invio forzato; nuovo `README.md` in inglese (quello di HUGS ora è `README_HUGS.md`); `progetto/` diventa un pacchetto con una sottocartella per fase.
-- Perché: il repository deve risultare solo del gruppo; un README che spieghi il progetto; con due persone che aggiungono codice serve una cartella per parte e funzioni condivise importabili.
+## 2026-11-11 · README e nuova struttura
+- Cosa: nuovo `README.md` in inglese (quello di HUGS ora è `README_HUGS.md`); `progetto/` diventa un pacchetto con una sottocartella per fase.
+- Perché: un README che spieghi il progetto; con due persone che aggiungono codice serve una cartella per parte e funzioni condivise importabili.
 - File toccati: spostati `scripts/export_*.py` → `progetto/esportazione/`, `render_gsplat.py` → `progetto/comune/`, `prepara_pacchetto.py` e `LEGGIMI_pacchetto.md` → `progetto/dati/`; nuovi `__init__.py`, `README.md`; `CONTESTO.md`.
 - Problemi e soluzioni: `progetto` è sia ramo sia cartella → nei comandi git serve `--`. Si lancia tutto con `python -m` dalla cartella principale.
 - Verifiche: esportazione caricata nell'ambiente `hugs`; rendering ancora a 59,96 dB; pacchetto rigenerato con il LEGGIMI aggiornato.
@@ -354,7 +354,7 @@ Prese con il metro sul tavolo della scena `stanza` (video principale e tavolo vu
   PC in sospensione → mini VM di controllo e2-micro (`regia.sh`); (3) T4 esaurita → fasi su CPU senza GPU, poi T4;
   (4) la V100 non funziona con il driver "open" dell'immagine (~6,5 $ persi con la VM ferma); (5) HUGS ha esaurito la
   memoria al passo 13.200 (persona 493 k gaussiane, scena 2,16 M) → checkpoint 12.500; (6) `KeyError: 'rgb'` nella
-  valutazione per la sesta correzione (corretto). Pacchetto nel bucket `gs://project-bb123540-8764-40b7-81a-risultati-neuman`
+  valutazione per la sesta correzione (corretto). Pacchetto nel bucket del progetto
   (da tenere fino al 16 dicembre). Costo totale della VM 18–20 novembre: ~28 $.
 - Risultati: confronto sugli stessi 68 fotogrammi del video (`output/progetto/persona/video_persona_m2_contro_piu.mp4`,
   `canonico_m2_contro_piu.mp4`): modello nuovo e modello 2 quasi uguali; piedi deboli in entrambi, scritte della
@@ -786,9 +786,8 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 ## 2026-12-09 · README aggiornato e file di contesto rinominato
 - Cosa: `README.md` (inglese) riscritto per stanza2: dati (video A, B, C), catena, risultati (scena, tabella dei tre
   voti sui tre oggetti), struttura di `progetto/`, tre ambienti, uso di `clicca_e_anima.sh`, cosa manca.
-  Il file di contesto ora si chiama `CONTESTO.md`; tolti dai file del repository i riferimenti all'assistente (il file
-  locale che rimanda a `CONTESTO.md` e' escluso solo in `.git/info/exclude`, non in `.gitignore`).
-- Perché: il README era fermo a lab (export da HUGS, stato di novembre); il repository deve risultare solo del gruppo.
+  Il file di contesto ora si chiama `CONTESTO.md`.
+- Perché: il README era fermo a lab (export da HUGS, stato di novembre).
 - File toccati: README.md, CONTESTO.md, NOTE.md, `progetto/STATO.md`, `progetto/trasporto/COMPITO_IK.md`.
 - Problemi e soluzioni: i commit vecchi contengono ancora il nome vecchio del file; deciso di non riscrivere la cronologia.
 - Prossimo passo: valutazione della rimozione (PSNR/SSIM/LPIPS contro B), poi aggiornare lo stato nel README.
@@ -856,3 +855,32 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - File toccati: `progetto/trasporto/posiziona.py`, `progetto/trasporto/veste.py`, `CONTESTO.md`, `progetto/STATO.md`, `README.md`.
 - Problemi e soluzioni: per tornare a citron serve `MODELLO=output/pretrained_models/citron TOGLI_ALONI=0` (il filtro toglierebbe la stampa chiara della sua maglietta).
 - Prossimo passo: figure teaser e presa per la relazione con l'avatar nuovo; frase sull'avatar nella relazione (non piu' citron).
+
+## 2026-12-12 · Velo sulla base dell'oggetto appena sollevato (provato, lasciato come limite)
+- Cosa: nelle prime pose del sollevamento (38-43, i primi ~5 cm, ~0,4 s) la base dell'oggetto e' velata di bianco. Cause: gaussiane del tavolo sopra lo strato, sia incollate dal tavolo vuoto B (borraccia: 127 tra 0,5 e 5 cm, B li' e' piu' "spesso" che nell'anello attorno) sia della scena A tra 3 e 6 cm dall'oggetto; in piu' il fondo dell'oggetto, mai visto, e' semitrasparente.
+- Prove (sulla scatola): "solo piano" (rimuovi.py svuota la zona sopra lo strato, riempi.py incolla da B solo lo strato): velo sparito ma macchia chiara con puntini sul tavolo finale, fino all'ultima posa. "Via di mezzo" (solo la pulizia di A): tavolo pulito ma velo come prima, quindi per la scatola il velo viene soprattutto da B.
+- Deciso: si torna alla versione di prima (tavolo finale pulito, velo per ~0,4 s) e lo si scrive come limite nella relazione. Idea non provata: far comparire le gaussiane di B sopra lo strato man mano che la base dell'oggetto le supera (video.py).
+- File toccati: nessuno (rimuovi.py, riempi.py e video.py riportati al commit d69f81d); video dei tre oggetti rimessi come prima.
+- Prossimo passo: relazione (Removal, Filling, Avatar and transport) e frase sul limite.
+
+## 2026-12-12 · Figure teaser e presa con l'avatar nuovo (relazione)
+- Cosa: `output/progetto/figure/0_teaser_en.png` (clic su A/00000 con la maschera di SAM 2, poi fotogrammi 18, 33 e 59 del video della borraccia) e `5_grasp_en.png` (ritagli dei fotogrammi 16, 23, 29, 46, 52, 59 attorno a un punto fisso 8 cm sopra la borraccia, proiettato con la telecamera di `video.py`: si vede la salita).
+- Anche `ik_skeleton_stanza2_en.png` (come `ik_skeleton_en.png` della scena vecchia): fotogramma 0 del video con lo scheletro SMPL iniziale (giallo) e al contatto dopo l'IK (azzurro), e vista di lato in cm sopra il tavolo; script `figura_ik_stanza2_en.py` fuori da git.
+- Perche': nella relazione c'erano ancora i segnaposto TEASER e GRASP SEQUENCE; le figure vecchie (`0_teaser.png`, `5_presa.png`) erano con citron e in italiano.
+- File toccati: solo le due figure; script `figure_teaser_presa_en.py` fuori da git.
+- Problemi e soluzioni: lo script va lanciato con `PYTHONPATH` sulla cartella ml-hugs; evitate le pose 38-43 (velo sulla base).
+- Prossimo passo: sostituire i segnaposto nel LaTeX.
+
+## 2026-12-15 · Commenti e docstring di progetto/ in inglese
+- Cosa: tradotti in inglese commenti (#) e docstring di 31 file .py/.sh di `progetto/` (circa 1.100 voci); restano in italiano nomi delle variabili, messaggi stampati e campi dei `.npz`.
+- Perche': richiesta di Francesco, codice leggibile da chi valuta il progetto.
+- File toccati: tutti gli script di `progetto/` tranne `progetto/vm/` (non toccata), `selezione/colmap_io.py` e `neuman/neuman_a_hugs.py` (gia' in inglese); `CONTESTO.md` (regola sulla lingua).
+- Problemi e soluzioni: sostituzione automatica per riga e colonna (script di servizio fuori da git); controllo che l'AST di ogni file senza docstring sia identico a prima, `py_compile` e `bash -n`: il codice non e' cambiato.
+- Prossimo passo: commit su richiesta.
+
+## 2026-12-15 · Pulizia del repository prima della consegna
+- Cosa: `CONTESTO.md` tolto dal repository (note di lavoro personali di Francesco: percorsi, VM; resta sul suo PC, escluso in `.git/info/exclude`); README aggiornato (commenti in inglese, l'avatar si sporge sul tavolo, riempimento valutato a occhio, struttura senza `CONTESTO.md`); in `NOTE.md` tolti nome del bucket e riferimenti a file di prova locali; `progetto/STATO.md` senza rimando a `CONTESTO.md`.
+- Perché: consegna del 16 dicembre.
+- File toccati: `CONTESTO.md` (non piu' tracciato), `README.md`, `NOTE.md`, `progetto/STATO.md`.
+- Problemi e soluzioni: chi fa `git pull` si vede cancellare `CONTESTO.md` dalla propria copia: per Ludovica conta `progetto/STATO.md`.
+- Prossimo passo: consegna.

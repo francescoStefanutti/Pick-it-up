@@ -1,5 +1,5 @@
-##Funzione proiezione più veloce della precedete, utilizza numpy, ma 
-#quello che fa è lo stesso (ovvero proiettare i punti sull'immagine)
+##Faster projection function than the previous one, it uses numpy, but
+#what it does is the same (i.e. projecting the points onto the image)
 import numpy as np
 def proiezione_veloce(cam, points, width, height):
     x = cam.proj(points)

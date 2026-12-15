@@ -1,18 +1,18 @@
 #!/bin/bash
-# clicca_e_anima.sh - tutta la catena di stanza2, dal clic sull'oggetto al video dell'avatar che lo prende.
+# clicca_e_anima.sh - the whole stanza2 chain, from the click on the object to the video of the avatar picking it up.
 #
-# Uso, dalla cartella ml-hugs:
-#     bash progetto/clicca_e_anima.sh <nome dell'oggetto>          es.: bash progetto/clicca_e_anima.sh flacone
-#     MASCHERE_PRONTE=1 bash progetto/clicca_e_anima.sh <nome>      salta clic e SAM 2 (maschere gia' in data/stanza2/maschere/<nome>/)
-# Il nome serve solo per la cartella delle maschere: l'oggetto e' quello cliccato.
+# Usage, from the ml-hugs folder:
+#     bash progetto/clicca_e_anima.sh <object name>                e.g.: bash progetto/clicca_e_anima.sh flacone
+#     MASCHERE_PRONTE=1 bash progetto/clicca_e_anima.sh <name>      skips the click and SAM 2 (masks already in data/stanza2/maschere/<name>/)
+# The name is only used for the masks folder: the object is the one that is clicked.
 #
-# Passi e ambienti conda (i tre ambienti si parlano solo attraverso i file in export/):
-#   1. sam2  maschere.py          clic sulla prima foto di A (la vista con cui comincia il video), SAM 2 propaga la
-#                                 maschera a una foto ogni 4
-#   2. cv    voto_visibilita.py   selezione 3D -> export/stanza2_selezione.npy (contratto della catena)
-#   3. hugs  posiziona.py         avatar dietro il tavolo, davanti al centro della selezione
+# Steps and conda environments (the three environments talk to each other only through the files in export/):
+#   1. sam2  maschere.py          click on the first photo of A (the view the video starts from), SAM 2 propagates the
+#                                 mask to one photo every 4
+#   2. cv    voto_visibilita.py   3D selection -> export/stanza2_selezione.npy (contract of the chain)
+#   3. hugs  posiziona.py         avatar behind the table, in front of the centre of the selection
 #   4. cv    localizza.py, rimuovi.py, riempi.py
-#   5. hugs  sequenza.py, veste.py   pose del braccio e gaussiane dell'avatar in ogni posa
+#   5. hugs  sequenza.py, veste.py   arm poses and avatar Gaussians in every pose
 #   6. cv    video.py
 set -e
 OGGETTO=${1:?"manca il nome dell'oggetto, es.: bash progetto/clicca_e_anima.sh borraccia"}

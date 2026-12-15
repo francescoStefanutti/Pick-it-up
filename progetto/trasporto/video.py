@@ -1,28 +1,28 @@
 """
-video.py - il video dell'animazione: per ogni posa la persona vestita da veste.py e l'oggetto trasportato, disegnati
-nella scena con gsplat da una telecamera che gira attorno al tavolo, poi le immagini unite in un .mp4 con ffmpeg.
+video.py - the video of the animation: for each pose the person dressed by veste.py and the carried object, drawn
+in the scene with gsplat from a camera that turns around the table, then the images joined into an .mp4 with ffmpeg.
 
-Trasporto dell'oggetto (le gaussiane tolte da rimuovi.py, export/<SEQ>_oggetto.npz):
-  - prima del contatto resta fermo;
-  - dal contatto (posa C) segue la mano con la trasformazione relativa al contatto, letta da sequenza.py:
-        R = R_mano(k) R_mano(C)^T,   mu -> R (mu - p_mano(C)) + p_mano(k),   q -> q_R * q  (cioe' Sigma -> R Sigma R^T);
-    le scale non cambiano; i coefficienti SH ruotano con l'oggetto, k -> M(R) k (progetto/comune/armoniche.py): in
-    A_denso i gradi 1-3 pesano piu' del colore base e azzerarli cambiava l'aspetto dell'oggetto.
-Scena: finche' l'oggetto non si muove (avvicinamento e pausa) si disegna la scena ORIGINALE (SCENA_ORIGINALE), con
-l'oggetto al suo posto e senza rimozione ne' riempimento; dalla prima posa del sollevamento si disegna SCENA (senza
-oggetto, o riempita) piu' l'oggetto trasportato. Cosi' la zona sostituita si vede solo quando l'oggetto se n'e' andato
-(il tavolo vuoto di B ha gaussiane fino a 5-7 cm sopra il piano, che coprirebbero la base dell'oggetto).
-La scena (gsplat, grado 3) e la persona (HUGS, grado 0) si disegnano insieme: alla persona si aggiungono coefficienti
-nulli fino al grado della scena. Video: libx264, -pix_fmt yuv420p, larghezza e altezza pari.
-Telecamera: parte esattamente dalla foto A/00000 (VISTA, la stessa su cui si clicca l'oggetto in maschere.py), poi
-gira lentamente verso destra di ARCO gradi (35) attorno all'azione. Perno p = punto dell'asse ottico di VISTA piu'
-vicino (in orizzontale) al punto a meta' tra l'oggetto (localizza.py) e il bacino dell'avatar (posiziona.py).
-La telecamera ruota rigidamente attorno all'asse verticale per p: centro C -> p + Rz(theta) (C - p), orientamento
-mondo -> telecamera R -> R Rz^T, quindi t = -R C. Siccome p sta sull'asse ottico, resta sempre al centro
-dell'immagine; distanza, altezza e inclinazione non cambiano, e a theta = 0 la telecamera e' proprio quella di VISTA.
-L'angolo segue (1 - cos)/2: parte e arriva piano. Formato: quello delle foto di A (1080x1928, verticale).
+Transport of the object (the Gaussians removed by rimuovi.py, export/<SEQ>_oggetto.npz):
+  - before the contact it stays still;
+  - from the contact (pose C) it follows the hand with the transformation relative to the contact, read from sequenza.py:
+        R = R_hand(k) R_hand(C)^T,   mu -> R (mu - p_hand(C)) + p_hand(k),   q -> q_R * q  (i.e. Sigma -> R Sigma R^T);
+    the scales do not change; the SH coefficients rotate with the object, k -> M(R) k (progetto/comune/armoniche.py): in
+    A_denso degrees 1-3 weigh more than the base colour and zeroing them changed the look of the object.
+Scene: as long as the object does not move (approach and pause) the ORIGINAL scene (SCENA_ORIGINALE) is drawn, with
+the object in its place and without removal or filling; from the first pose of the lift SCENA (without the
+object, or filled) is drawn plus the carried object. This way the replaced area is seen only once the object has gone
+(the empty table of B has Gaussians up to 5-7 cm above the plane, which would cover the base of the object).
+The scene (gsplat, degree 3) and the person (HUGS, degree 0) are drawn together: zero coefficients are added to the
+person up to the degree of the scene. Video: libx264, -pix_fmt yuv420p, even width and height.
+Camera: it starts exactly from the photo A/00000 (VISTA, the same on which the object is clicked in maschere.py), then
+turns slowly to the right by ARCO degrees (35) around the action. Pivot p = point of the optical axis of VISTA closest
+(horizontally) to the point halfway between the object (localizza.py) and the pelvis of the avatar (posiziona.py).
+The camera rotates rigidly about the vertical axis through p: centre C -> p + Rz(theta) (C - p), orientation
+world -> camera R -> R Rz^T, so t = -R C. Since p is on the optical axis, it always stays at the centre
+of the image; distance, height and tilt do not change, and at theta = 0 the camera is exactly that of VISTA.
+The angle follows (1 - cos)/2: it starts and ends slowly. Format: that of the photos of A (1080x1928, vertical).
 
-Uso (ambiente cv, dalla cartella ml-hugs), dopo veste.py e riempi.py:
+Usage (cv environment, from the ml-hugs folder), after veste.py and riempi.py:
     python -m progetto.trasporto.video
 """
 import os
@@ -37,18 +37,18 @@ from progetto.comune.colmap_metrico import camera_gsplat, viste_metriche
 from progetto.comune.render_gsplat import gaussians_from_npz, render
 
 SEQ = "stanza2"
-FOTOGRAMMA = 0                                 # numero nei nomi dei file (f000, da posiziona.py)
-SCENA = f"export/{SEQ}_scena_riempita.npz"     # da riempi.py
-SCENA_ORIGINALE = f"export/{SEQ}_scena_gsplat_A_denso.npz"   # quella di localizza.py
+FOTOGRAMMA = 0                                 # number in the file names (f000, from posiziona.py)
+SCENA = f"export/{SEQ}_scena_riempita.npz"     # from riempi.py
+SCENA_ORIGINALE = f"export/{SEQ}_scena_gsplat_A_denso.npz"   # the one of localizza.py
 OGGETTO = f"export/{SEQ}_oggetto.npz"
 MANO = 23
-VISTA = "A/00000.png"                          # prima vista: la foto su cui si clicca l'oggetto
-ARCO = 35.0                                    # gradi verso destra (oltre ~40 compare una macchia scura sul pavimento, in basso a destra)
+VISTA = "A/00000.png"                          # first view: the photo on which the object is clicked
+ARCO = 35.0                                    # degrees to the right (beyond ~40 a dark stain appears on the floor, bottom right)
 BIANCO = torch.ones(3, device="cuda")
 
 
 def quaternione(R):
-    """Matrice di rotazione 3x3 -> quaternione (w, x, y, z)."""
+    """3x3 rotation matrix -> quaternion (w, x, y, z)."""
     w = np.sqrt(max(0.0, 1 + np.trace(R))) / 2
     x = np.copysign(np.sqrt(max(0.0, 1 + R[0, 0] - R[1, 1] - R[2, 2])) / 2, R[2, 1] - R[1, 2])
     y = np.copysign(np.sqrt(max(0.0, 1 - R[0, 0] + R[1, 1] - R[2, 2])) / 2, R[0, 2] - R[2, 0])
@@ -57,7 +57,7 @@ def quaternione(R):
 
 
 def prodotto(a, b):
-    """Prodotto di quaternioni a * b (wxyz); a e' uno solo, b sono N."""
+    """Quaternion product a * b (wxyz); a is a single one, b are N."""
     w1, x1, y1, z1 = a
     w2, x2, y2, z2 = b.unbind(-1)
     return torch.stack([w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
@@ -67,24 +67,24 @@ def prodotto(a, b):
 sequenza = np.load(f"export/{SEQ}_sequenza_f{FOTOGRAMMA:03d}.npz")
 fps, contatto = int(sequenza["fps"]), int(sequenza["contatto"])
 mano_pos, mano_rot = sequenza["articolazioni"][:, MANO], sequenza["rotazioni_mano"]
-sollevamento = int(np.argmax(sequenza["fasi"] == "sollevamento"))         # prima posa in cui l'oggetto si muove
-dati_scena = np.load(SCENA_ORIGINALE)                                      # fino al sollevamento: scena originale
+sollevamento = int(np.argmax(sequenza["fasi"] == "sollevamento"))         # first pose in which the object moves
+dati_scena = np.load(SCENA_ORIGINALE)                                      # until the lift: original scene
 grado = int(dati_scena["scene_sh_degree"])
 scena = gaussians_from_npz(dati_scena, "scene")
 oggetto = gaussians_from_npz(np.load(OGGETTO), "scene")
-oggetto["shs"] = oggetto["shs"][:, :(grado + 1) ** 2]                    # stesso grado della scena
+oggetto["shs"] = oggetto["shs"][:, :(grado + 1) ** 2]                    # same degree as the scene
 K, R0, t0 = next(v[1:] for v in viste_metriche() if v[0] == VISTA)
-C0 = -R0.T @ t0                                                            # centro della telecamera di VISTA
-asse0 = R0[2]                                                              # direzione in cui guarda VISTA
+C0 = -R0.T @ t0                                                            # centre of the VISTA camera
+asse0 = R0[2]                                                              # direction VISTA looks at
 oggetto_xy = np.load(f"export/{SEQ}_localizzazione.npz")["centro_scatola"][:2]
 bacino_xy = np.load(f"export/{SEQ}_smpl_f{FOTOGRAMMA:03d}.npz")["articolazioni"][0, :2]
 azione_xy = (oggetto_xy + bacino_xy) / 2
-s = (azione_xy - C0[:2]) @ asse0[:2] / (asse0[:2] @ asse0[:2])           # passo lungo l'asse di VISTA
-perno = C0 + s * asse0                                                     # sull'asse: resta al centro dell'immagine
+s = (azione_xy - C0[:2]) @ asse0[:2] / (asse0[:2] @ asse0[:2])           # step along the axis of VISTA
+perno = C0 + s * asse0                                                     # on the axis: it stays at the centre of the image
 
 
 def camera_ruotata(gradi):
-    """La telecamera di VISTA girata di `gradi` verso destra attorno all'asse verticale per il perno."""
+    """The VISTA camera turned by `gradi` to the right about the vertical axis through the pivot."""
     a = np.radians(gradi)
     Rz = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
     C = perno + Rz @ (C0 - perno)
@@ -93,13 +93,13 @@ def camera_ruotata(gradi):
 
 
 n_pose = len(sequenza["pose"])
-angoli = ARCO * (1 - np.cos(np.pi * np.arange(n_pose) / max(n_pose - 1, 1))) / 2   # da 0 ad ARCO
+angoli = ARCO * (1 - np.cos(np.pi * np.arange(n_pose) / max(n_pose - 1, 1))) / 2   # from 0 to ARCO
 immagini = f"output/progetto/trasporto/video_{SEQ}_f{FOTOGRAMMA:03d}"
 os.makedirs(immagini, exist_ok=True)
 
 for k in range(len(sequenza["pose"])):
-    if k == sollevamento:                                                  # da qui: scena senza oggetto (o riempita)
-        del scena                                                          # una scena alla volta sulla GPU (8 GB)
+    if k == sollevamento:                                                  # from here: scene without the object (or filled)
+        del scena                                                          # one scene at a time on the GPU (8 GB)
         torch.cuda.empty_cache()
         dati_scena = np.load(SCENA)
         assert int(dati_scena["scene_sh_degree"]) == grado
@@ -108,7 +108,7 @@ for k in range(len(sequenza["pose"])):
     mancanti = (grado + 1) ** 2 - persona["shs"].shape[1]
     persona["shs"] = torch.cat([persona["shs"], torch.zeros(len(persona["shs"]), mancanti, 3, device="cuda")], 1)
     mosso = dict(oggetto)
-    if k >= contatto:                                                      # l'oggetto segue la mano
+    if k >= contatto:                                                      # the object follows the hand
         R = mano_rot[k] @ mano_rot[contatto].T
         Rt = torch.tensor(R, dtype=torch.float32, device="cuda")
         pc = torch.tensor(mano_pos[contatto], dtype=torch.float32, device="cuda")
@@ -116,11 +116,11 @@ for k in range(len(sequenza["pose"])):
         mosso["xyz"] = (oggetto["xyz"] - pc) @ Rt.T + pk
         mosso["rotq"] = prodotto(quaternione(R), oggetto["rotq"])
         M = torch.tensor(matrice_rotazione(R)[:(grado + 1) ** 2, :(grado + 1) ** 2], dtype=torch.float32, device="cuda")
-        mosso["shs"] = torch.einsum("ij,njc->nic", M, oggetto["shs"])      # il colore ruota con l'oggetto
-    gruppi = [persona, scena, mosso] if k >= sollevamento else [persona, scena]   # prima l'oggetto e' gia' nella scena originale
+        mosso["shs"] = torch.einsum("ij,njc->nic", M, oggetto["shs"])      # the colour rotates with the object
+    gruppi = [persona, scena, mosso] if k >= sollevamento else [persona, scena]   # before that, the object is already in the original scene
     immagine, _, _ = render(gruppi, camera_ruotata(angoli[k]), BIANCO, grado)
     immagine = (immagine.cpu().numpy() * 255).round().astype(np.uint8)
-    h, w = immagine.shape[0] // 2 * 2, immagine.shape[1] // 2 * 2          # dimensioni pari per yuv420p
+    h, w = immagine.shape[0] // 2 * 2, immagine.shape[1] // 2 * 2          # even sizes for yuv420p
     imageio.imwrite(f"{immagini}/{k:03d}.png", immagine[:h, :w])
 
 video = f"output/progetto/trasporto/animazione_{SEQ}_f{FOTOGRAMMA:03d}.mp4"

@@ -1,24 +1,24 @@
 """
-rimuovi.py - toglie l'oggetto dalla scena e segna la zona da riempire (rimozione, primo gradino).
+rimuovi.py - removes the object from the scene and marks the area to fill (removal, first step).
 
-Ingressi: la scena (export/<SEQ>_scena_gsplat_A_denso.npz, in metri), la selezione (un vero/falso per ogni gaussiana della scena) e la
-localizzazione (export/<SEQ>_localizzazione.npz: scatola orientata dell'oggetto, piano del tavolo, rumore del
-piano e scala in cm). Ogni gaussiana si descrive rispetto all'oggetto: coordinate nella scatola (lungo, corto, su)
-e altezza sul tavolo.
-  a. via le gaussiane selezionate;
-  b. via anche quelle non selezionate dentro la scatola allargata e sopra lo strato del tavolo: pezzi persi dal
-     voto (bordi, ombre sospese);
-  c. zona da riempire = il volume della scatola allargata, da SOTTO_CM sotto la superficie del tavolo fino alla cima.
-     Dopo a e b dentro restano solo le gaussiane del piano del tavolo (con il suo spessore): si segnano, perche' riempi.py le sostituira' con il tavolo
-     vuoto, e si salvano i limiti del volume;
-  d. oggetto da trasportare: solo il nucleo delle gaussiane tolte (dentro la scatola dell'oggetto e sopra il
-     tavolo); la frangia attorno alla base si toglie ma non si trasporta.
-Margine in cm (i percentili 2-98 di localizza.py tagliano un po' i bordi, il margine li copre) e strato del tavolo
-dal rumore del piano: nessun valore tarato su una scena precisa.
+Inputs: the scene (export/<SEQ>_scena_gsplat_A_denso.npz, in metres), the selection (one true/false for each Gaussian of the scene) and the
+localization (export/<SEQ>_localizzazione.npz: oriented box of the object, table plane, plane
+noise and scale in cm). Each Gaussian is described relative to the object: coordinates in the box (long, short, up)
+and height above the table.
+  a. drop the selected Gaussians;
+  b. drop also the unselected ones inside the enlarged box and above the table layer: pieces missed by the
+     vote (borders, floating shadows);
+  c. area to fill = the volume of the enlarged box, from SOTTO_CM below the table surface up to the top.
+     After a and b only the Gaussians of the table plane (with its thickness) remain inside: they are marked, because riempi.py will replace them with the empty
+     table, and the limits of the volume are saved;
+  d. object to carry: only the core of the removed Gaussians (inside the object box and above the
+     table); the fringe around the base is removed but not carried.
+Margin in cm (the 2-98 percentiles of localizza.py cut the borders a little, the margin covers them) and table layer
+from the plane noise: no value tuned on a specific scene.
 
-Telecamere di controllo da COLMAP in metri (progetto/comune/colmap_metrico.py).
+Check cameras from COLMAP in metres (progetto/comune/colmap_metrico.py).
 
-Uso (ambiente cv, dalla cartella ml-hugs), dopo localizza.py:
+Usage (cv environment, from the ml-hugs folder), after localizza.py:
     python -m progetto.rimozione.rimuovi
 """
 import os
@@ -31,54 +31,54 @@ from progetto.comune.colmap_metrico import camera_gsplat, viste_metriche
 from progetto.comune.render_gsplat import gaussians_from_npz, render
 
 SEQ = "stanza2"
-MARGINE_CM = 3.0           # di quanto si allarga la scatola per lato, e in alto. la scatola allargata serve a togliere gaussiane non individuate dal voto
-MARGINE_TAVOLO_CM = 6.0    # zona orizzontale del piano del tavolo da sostituire (riempi.py) 
-N_SIGMA = 2.0              # spessore dello strato del tavolo: N_SIGMA volte il rumore del piano, sopra e sotto
-SOTTO_CM = 3.0             # la zona da riempire scende fin qui sotto la superficie: si sostituisce tutto lo spessore del piano
-MARGINE_NUCLEO_CM = 1.0    # quanto mi sposto internamente per selezione la scatola dell'oggetto da trasportare
-BASE_NUCLEO_CM = 1.5       # e altezza minima sopra il tavolo (base della scatola da trasportare) (sotto e' frangia del tavolo, non si trasporta)
-VISTE = ["A/00000.png", "A/01439.png"]   # telecamere di controllo (foto di A)
-BIANCO = torch.ones(3, device="cuda") # lo sfondo del rendering
+MARGINE_CM = 3.0           # how much the box is enlarged on each side, and at the top. The enlarged box is used to remove Gaussians missed by the vote
+MARGINE_TAVOLO_CM = 6.0    # horizontal area of the table plane to replace (riempi.py)
+N_SIGMA = 2.0              # thickness of the table layer: N_SIGMA times the plane noise, above and below
+SOTTO_CM = 3.0             # the area to fill goes down to here below the surface: the whole thickness of the plane is replaced
+MARGINE_NUCLEO_CM = 1.0    # how much the box of the object to carry is enlarged on each side
+BASE_NUCLEO_CM = 1.5       # and minimum height above the table (base of the box to carry) (below it is table fringe, not carried)
+VISTE = ["A/00000.png", "A/01439.png"]   # check cameras (photos of A)
+BIANCO = torch.ones(3, device="cuda") # the rendering background
 
 scena = np.load(f"export/{SEQ}_scena_gsplat_A_denso.npz")
-scelti = np.load(f"export/{SEQ}_selezione.npy")               # gaussiane scelte dal voto
-loc = np.load(f"export/{SEQ}_localizzazione.npz")             # dati in uscita da localizzazione, ci dice dimensioni ecc di oggetto e tavolo
+scelti = np.load(f"export/{SEQ}_selezione.npy")               # Gaussians chosen by the vote
+loc = np.load(f"export/{SEQ}_localizzazione.npz")             # output data of the localization: sizes etc. of the object and the table
 centro, assi, dimensioni = loc["centro_scatola"], loc["assi"], loc["dimensioni"]
-normale, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]  # P_tavolo: un punto qualsiasi del piano del tavolo
-cm_per_unita = float(loc["cm_per_unita"])                       # quanti cm vale un'unità della scena, per. In questo caso la scena e' gia' in metri (grazie a conversione di metro), quindi vale 100; si legge da loc per funzionare con qualsiasi scala
-margine = MARGINE_CM / cm_per_unita                             # i 3 cm in metri (0.03), per confrontarli con le posizioni delle gaussiane
+normale, p_tavolo = loc["normale_tavolo"], loc["punto_tavolo"]  # P_tavolo: any point of the table plane
+cm_per_unita = float(loc["cm_per_unita"])                       # how many cm one scene unit is worth. Here the scene is already in metres (thanks to the conversion in metro), so it is 100; it is read from loc to work with any scale
+margine = MARGINE_CM / cm_per_unita                             # the 3 cm in metres (0.03), to compare them with the positions of the Gaussians
 spessore = N_SIGMA * float(loc["dispersione_tavolo"])
 
-# ogni gaussiana rispetto all'oggetto
-xyz = scena["scene_xyz"]                        # centri delle gaussiane della scena
-q = (xyz - centro) @ assi                       # coordinate rispetto a sistema di riferimento della scatola: colonne lungo, corto, su
-h = (xyz - p_tavolo) @ normale                  # altezza sul piano del tavolo
-mezze = dimensioni[:2] / 2 + margine            # mezze dimensioni orizzontali della scatola allargata
-cima = dimensioni[2] + margine                  # dimensioni[2] = altezza dell'oggetto dal tavolo alla cima
-impronta = (np.abs(q[:, 0]) <= mezze[0]) & (np.abs(q[:, 1]) <= mezze[1])   # gaussiane sopra o sotto la base allargata, non consideriamo quindi limiti d'altezza (la colonna infinita)
-mezze_tavolo = dimensioni[:2] / 2 + MARGINE_TAVOLO_CM / cm_per_unita     # impronta piu' larga per il piano da sostituire
+# each Gaussian relative to the object
+xyz = scena["scene_xyz"]                        # centres of the scene Gaussians
+q = (xyz - centro) @ assi                       # coordinates in the reference frame of the box: columns long, short, up
+h = (xyz - p_tavolo) @ normale                  # height above the table plane
+mezze = dimensioni[:2] / 2 + margine            # horizontal half sizes of the enlarged box
+cima = dimensioni[2] + margine                  # dimensioni[2] = height of the object from the table to the top
+impronta = (np.abs(q[:, 0]) <= mezze[0]) & (np.abs(q[:, 1]) <= mezze[1])   # Gaussians above or below the enlarged base, so no height limits here (the infinite column)
+mezze_tavolo = dimensioni[:2] / 2 + MARGINE_TAVOLO_CM / cm_per_unita     # wider footprint for the plane to replace
 impronta_tavolo = (np.abs(q[:, 0]) <= mezze_tavolo[0]) & (np.abs(q[:, 1]) <= mezze_tavolo[1])
 
-a = scelti                                                          # gaussiane scelte dal voto. non quelle che erano rimaste dal filtro fatto in localizzazione. il filtro fatto serviva per calcolare gli assi e altri parametri, non per modificare la maschera che arrivava qua in rimozione
-b = ~scelti & impronta & (h > spessore) & (h < cima)                # gaussiane non scelte dal voto, ma che stanno sopra lo strato del tavolo. gaussiane dell'oggetto ma che non erano state prese dal voto
-tolte = a | b                                                       # le tolgo entrambe
-fondo = -SOTTO_CM / cm_per_unita                                    # fondo della zona da riempire, sotto la superficie del tavolo
-c = ~tolte & impronta_tavolo & (h >= fondo) & (h <= spessore)       # il piano del tavolo sotto l'oggetto, con il suo spessore (la macchia mai vista). Non si tolgono qui, perché altrimenti resterebbe un buco: riempi.py le sostituira'
-resta = ~tolte                                                      # quelle che rimangono nella scena
+a = scelti                                                          # Gaussians chosen by the vote, not the ones left by the filter in the localization. That filter was used to compute the axes and other parameters, not to change the mask that reaches the removal
+b = ~scelti & impronta & (h > spessore) & (h < cima)                # Gaussians not chosen by the vote but above the table layer: Gaussians of the object that the vote had missed
+tolte = a | b                                                       # remove both
+fondo = -SOTTO_CM / cm_per_unita                                    # bottom of the area to fill, below the table surface
+c = ~tolte & impronta_tavolo & (h >= fondo) & (h <= spessore)       # the table plane under the object, with its thickness (the never-seen stain). They are not removed here, otherwise a hole would remain: riempi.py will replace them
+resta = ~tolte                                                      # the ones that remain in the scene
 print(f"margine {MARGINE_CM:.1f} cm (tavolo {MARGINE_TAVOLO_CM:.1f} cm), strato del tavolo +/- {spessore * cm_per_unita:.2f} cm\n"
       f"a. selezionate tolte: {a.sum()}\nb. non selezionate tolte (nella scatola allargata): {b.sum()}\n"
       f"c. gaussiane del tavolo nella zona da riempire: {c.sum()}\nrestano {resta.sum()} gaussiane su {len(xyz)}")
 
-# scena senza oggetto con gli stessi campi della scena A_denso (la legge render_gsplat), e la zona da riempire
+# scene without the object with the same fields as the A_denso scene (read by render_gsplat), and the area to fill
 np.savez(f"export/{SEQ}_scena_senza_oggetto.npz",
          **{k: scena[k][resta] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
-np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,   # È tutto quello che servirà a riempi.py
+np.savez(f"export/{SEQ}_zona_da_riempire.npz", tavolo_da_sostituire=c[resta], tolte=tolte, centro_scatola=centro,   # this is everything riempi.py will need
          assi=assi, mezze_dimensioni=mezze_tavolo, fondo=fondo, cima=cima, normale_tavolo=normale,
          punto_tavolo=p_tavolo, margine=margine, spessore=spessore, cm_per_unita=cm_per_unita)
-# d. oggetto da trasportare: solo il nucleo delle gaussiane tolte. La frangia attorno alla base (tavolo, ombra di
-#    contatto, rumore del piano) si toglie ma non si porta via con l'oggetto: nucleo = dentro la scatola dell'oggetto
-#    con un margine piccolo (i percentili di localizza.py tagliano un po' i bordi) e sopra lo strato del tavolo
-#    di BASE_NUCLEO_CM. Stessi campi della scena: lo usera' il trasporto (video.py)
+# d. object to carry: only the core of the removed Gaussians. The fringe around the base (table, contact
+#    shadow, plane noise) is removed but not taken away with the object: core = inside the object box
+#    with a small margin (the percentiles of localizza.py cut the borders a little) and above the table layer
+#    by BASE_NUCLEO_CM. Same fields as the scene: used by the transport (video.py)
 nucleo = (tolte & (np.abs(q[:, 0]) <= dimensioni[0] / 2 + MARGINE_NUCLEO_CM / cm_per_unita)
           & (np.abs(q[:, 1]) <= dimensioni[1] / 2 + MARGINE_NUCLEO_CM / cm_per_unita) & (h > BASE_NUCLEO_CM / cm_per_unita))
 print(f"d. oggetto da trasportare: {nucleo.sum()} gaussiane; tolte ma non trasportate (frangia sul tavolo): {(tolte & ~nucleo).sum()}")
@@ -86,19 +86,19 @@ np.savez(f"export/{SEQ}_oggetto.npz",
          **{k: scena[k][nucleo] if scena[k].ndim > 0 and len(scena[k]) == len(xyz) else scena[k] for k in scena.files})
 
 
-# controllo: prima e dopo da due telecamere, con il contorno della zona (impronta allargata sul tavolo)
+# check: before and after from two cameras, with the outline of the area (enlarged footprint on the table)
 prima = gaussians_from_npz(scena, "scene")
 dopo = gaussians_from_npz(np.load(f"export/{SEQ}_scena_senza_oggetto.npz"), "scene")
-sul_tavolo = centro - ((centro - p_tavolo) @ normale) * normale                # centro della base, sul piano
+sul_tavolo = centro - ((centro - p_tavolo) @ normale) * normale                # centre of the base, on the plane
 angoli = np.array([sul_tavolo + s0 * mezze[0] * assi[:, 0] + s1 * mezze[1] * assi[:, 1]
-                   for s0, s1 in [(1, 1), (1, -1), (-1, -1), (-1, 1), (1, 1)]])   # rettangolo chiuso
+                   for s0, s1 in [(1, 1), (1, -1), (-1, -1), (-1, 1), (1, 1)]])   # closed rectangle
 fig, riquadri = plt.subplots(2, 2, figsize=(12, 9))
 for riga, vista in zip(riquadri, VISTE):
     cam = camera_gsplat(*next(v[1:] for v in viste_metriche() if v[0] == vista))
     V, K = cam["viewmat"].cpu().numpy(), cam["K"].cpu().numpy()
-    p = angoli @ V[:3, :3].T + V[:3, 3]                                      # mondo -> telecamera
-    u = K[0, 0] * p[:, 0] / p[:, 2] + K[0, 2] - 0.5                          # telecamera -> pixel (-0.5: da gsplat
-    v = K[1, 1] * p[:, 1] / p[:, 2] + K[1, 2] - 0.5                          # a matplotlib, centro del pixel)
+    p = angoli @ V[:3, :3].T + V[:3, 3]                                      # world -> camera
+    u = K[0, 0] * p[:, 0] / p[:, 2] + K[0, 2] - 0.5                          # camera -> pixel (-0.5: from gsplat
+    v = K[1, 1] * p[:, 1] / p[:, 2] + K[1, 2] - 0.5                          # to matplotlib, pixel centre)
     larghezza = max(np.ptp(u), np.ptp(v))
     for riquadro, gaussiane, titolo in zip(riga, [prima, dopo], ["prima", "dopo la rimozione"]):
         immagine, _, _ = render([gaussiane], cam, BIANCO, 0)

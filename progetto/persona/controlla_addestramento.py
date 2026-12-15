@@ -1,21 +1,21 @@
 """
-controlla_addestramento.py - l'avatar HUGS sui fotogrammi di ADDESTRAMENTO, per capire se un brutto risultato in
-validazione viene dalle pose o dalla catena. Vale per i nostri avatar del video C e per quelli degli autori (citron).
+controlla_addestramento.py - the HUGS avatar on the TRAINING frames, to understand whether a bad validation result
+comes from the poses or from the chain. Works for our avatars from video C and for the authors' ones (citron).
 
-Modello: CKPT (default CARTELLA/ckpt/human_<PASSO>.pth); pose ottimizzate da HUGS in CARTELLA/ckpt/pose_<PASSO>.pth
-(la nostra correzione 8), se ci sono. Configurazione da CARTELLA/config_train.yaml, sempre in modalita' human.
-Per un fotogramma ogni OGNI dei fotogrammi di addestramento, PSNR dentro la maschera della persona con:
-  hugs      le pose ottimizzate da HUGS in addestramento (se salvate);
-  neuman    le pose di NeuMan (4d_humans);
-  ottimizz. posa, orientamento e spostamento ottimizzati sul solo fotogramma con l'avatar fermo (OTTIMIZZA passi di
-            Adam sull'L1 contro la foto su sfondo nero), partendo dalle pose di HUGS se ci sono, se no da NeuMan;
-  colore    come "ottimizz." ma con guadagno e scarto per canale adattati ai minimi quadrati dentro la maschera
-            (misura quanto pesa uno scarto di luminosita'/colore).
-Stampa anche gaussiane dell'avatar e limite, risoluzione delle immagini, colore medio nella maschera (foto e avatar).
-Immagine per i FOTOGRAMMI: foto con i bordi della sagoma SMPL (rosso) e della maschera (verde) | avatar con la posa
-ottimizzata sul fotogramma | avatar con la posa di NeuMan. Uscite in USCITA (default CARTELLA)/controllo_addestramento_<NOME>.
+Model: CKPT (default CARTELLA/ckpt/human_<PASSO>.pth); poses optimized by HUGS in CARTELLA/ckpt/pose_<PASSO>.pth
+(our fix 8), if present. Configuration from CARTELLA/config_train.yaml, always in human mode.
+For one frame every OGNI of the training frames, PSNR inside the person mask with:
+  hugs      the poses optimized by HUGS during training (if saved);
+  neuman    the NeuMan poses (4d_humans);
+  ottimizz. pose, orientation and translation optimized on that frame only with the avatar frozen (OTTIMIZZA steps of
+            Adam on the L1 against the photo on a black background), starting from the HUGS poses if present, otherwise from NeuMan;
+  colore    like "ottimizz." but with a per-channel gain and offset fitted by least squares inside the mask
+            (measures how much a brightness/colour offset matters).
+It also prints the avatar Gaussians and the limit, the image resolution, the mean colour in the mask (photo and avatar).
+Image for the FOTOGRAMMI: photo with the borders of the SMPL silhouette (red) and of the mask (green) | avatar with the pose
+optimized on the frame | avatar with the NeuMan pose. Outputs in USCITA (default CARTELLA)/controllo_addestramento_<NOME>.
 
-Uso (ambiente hugs, dalla cartella ml-hugs):
+Usage (hugs environment, from the ml-hugs folder):
     CARTELLA=output/human/neuman/persona/... PASSO=012500 python -m progetto.persona.controlla_addestramento
     CARTELLA=output/pretrained_models/citron CKPT=output/pretrained_models/citron/human_final.pth \
         FOTOGRAMMI=... python -m progetto.persona.controlla_addestramento
@@ -42,7 +42,7 @@ USCITA = os.environ.get("USCITA", CARTELLA)
 OGNI = int(os.environ.get("OGNI", 10))
 OTTIMIZZA = int(os.environ.get("OTTIMIZZA", 100))
 FOTOGRAMMI = [int(x) for x in os.environ.get("FOTOGRAMMI", "10,45,120,185,190").split(",")]
-SALVA = os.environ.get("SALVA")     # se c'e': cartella dove salvare foto e render (posa ottimizzata) dei FOTOGRAMMI
+SALVA = os.environ.get("SALVA")     # if set: folder where to save photos and renders (optimized pose) of the FOTOGRAMMI
 if SALVA:
     os.makedirs(SALVA, exist_ok=True)
 NERO = torch.zeros(3, device="cuda")
@@ -54,7 +54,7 @@ cfg.human.ckpt = CKPT
 cfg.logdir = cfg.logdir_ckpt = USCITA
 os.makedirs(USCITA, exist_ok=True)
 import hugs.trainer.gs_trainer as gs_trainer
-gs_trainer.get_anim_dataset = lambda cfg: None     # l'animazione non serve (e cercherebbe sequenze AMASS)
+gs_trainer.get_anim_dataset = lambda cfg: None     # the animation is not needed (and it would look for AMASS sequences)
 trainer = GaussianTrainer(cfg)
 gs = trainer.human_gs
 gs.eval()
@@ -68,7 +68,7 @@ if pose is not None:
 
 
 def disegna(data, go, bp, tr):
-    """Render dell'avatar (sfondo nero) e vertici SMPL nella scena."""
+    """Render of the avatar (black background) and SMPL vertices in the scene."""
     out = gs.forward(global_orient=go, body_pose=bp, betas=data["betas"], transl=tr,
                      smpl_scale=data["smpl_scale"][None], dataset_idx=-1, is_train=False, ext_tfs=None)
     img = render_human_scene(data=data, human_gs_out=out, scene_gs_out=None, bg_color=NERO, render_mode="human")["render"]
@@ -86,7 +86,7 @@ def psnr_maschera(img, vera, m):
 
 
 def adatta_colore(img, vera, m):
-    """Guadagno e scarto per canale ai minimi quadrati dentro la maschera: vera ~ a * img + b."""
+    """Per-channel gain and offset by least squares inside the mask: real ~ a * img + b."""
     sel = m[0] > 0.5
     x, y = img[:, sel], vera[:, sel]
     mx, my = x.mean(1, keepdim=True), y.mean(1, keepdim=True)
@@ -95,7 +95,7 @@ def adatta_colore(img, vera, m):
 
 
 def ottimizza(data, go, bp, tr):
-    """Posa, orientamento e spostamento sul solo fotogramma, avatar fermo: L1 contro la foto su sfondo nero."""
+    """Pose, orientation and translation on that frame only, avatar frozen: L1 against the photo on a black background."""
     go, bp, tr = (t.detach().clone().requires_grad_(True) for t in (go, bp, tr))
     opt = torch.optim.Adam([{"params": [go, bp], "lr": 3e-3}, {"params": [tr], "lr": 1e-3}])
     bersaglio = data["rgb"] * data["mask"][None]
@@ -107,7 +107,7 @@ def ottimizza(data, go, bp, tr):
 
 
 def sagoma(v, data):
-    """Sagoma SMPL proiettata con la telecamera del fotogramma (triangolo per triangolo)."""
+    """SMPL silhouette projected with the camera of the frame (triangle by triangle)."""
     K = data["cam_intrinsics"].cpu().numpy(); V = data["world_view_transform"].cpu().numpy().T
     pc = v.detach().cpu().numpy() @ V[:3, :3].T + V[:3, 3]
     uv = np.stack([K[0, 0] * pc[:, 0] / pc[:, 2] + K[0, 2], K[1, 1] * pc[:, 1] / pc[:, 2] + K[1, 2]], 1)
@@ -144,7 +144,7 @@ for k in scelti:
         valori.append(riga)
         sel = m[0] > 0.5
         colori.append(torch.cat([vera[:, sel].mean(1), a_ott[:, sel].mean(1)]).cpu().numpy())
-        if f in FOTOGRAMMI and SALVA:       # foto e render con la posa ottimizzata, per confrontare due modelli
+        if f in FOTOGRAMMI and SALVA:       # photo and render with the optimized pose, to compare two models
             cv2.imwrite(f"{SALVA}/foto_{f:05d}.png", cv2.cvtColor(h(vera), cv2.COLOR_RGB2BGR))
             cv2.imwrite(f"{SALVA}/{NOME}_{f:05d}.png", cv2.cvtColor(h(a_ott), cv2.COLOR_RGB2BGR))
         if f in FOTOGRAMMI:

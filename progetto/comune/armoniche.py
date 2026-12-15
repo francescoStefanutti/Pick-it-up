@@ -1,14 +1,14 @@
 """
-armoniche.py - rotazione dei coefficienti delle armoniche sferiche (SH) di una gaussiana, fino al grado 3.
+armoniche.py - rotation of the spherical harmonics (SH) coefficients of a Gaussian, up to degree 3.
 
-Il colore di una gaussiana visto dalla direzione d (unitaria, dalla telecamera al centro) e' c(d) = sum_j k_j Y_j(d)
-(piu' 0,5): 16 funzioni base Y_j, le stesse di Inria e gsplat (eval_sh in hugs/utils/spherical_harmonics.py).
-Se la gaussiana ruota di R, il colore deve ruotare con lei: quello che ora si vede da d e' quello che prima si vedeva
-da R^T d, cioe' sum_j k'_j Y_j(d) = sum_j k_j Y_j(R^T d) per ogni d.
-Le armoniche di ogni grado si trasformano tra loro con una rotazione, quindi esiste una matrice M (16 x 16) con
-k' = M k. Invece delle formule chiuse (matrici di Wigner) la si ricava ai minimi quadrati: si valutano le basi su
-molte direzioni D (righe) e si risolve Y(D) M = Y(D R) (la riga d R e' R^T d scritto come riga). Il risultato e'
-esatto a meno degli arrotondamenti, perche' la relazione vale per ogni direzione.
+The colour of a Gaussian seen from direction d (unit, from the camera to the centre) is c(d) = sum_j k_j Y_j(d)
+(plus 0.5): 16 basis functions Y_j, the same as Inria and gsplat (eval_sh in hugs/utils/spherical_harmonics.py).
+If the Gaussian rotates by R, the colour must rotate with it: what is now seen from d is what was previously seen
+from R^T d, i.e. sum_j k'_j Y_j(d) = sum_j k_j Y_j(R^T d) for every d.
+The harmonics of each degree transform among themselves by a rotation, so there is a matrix M (16 x 16) with
+k' = M k. Instead of the closed-form formulas (Wigner matrices) we obtain it by least squares: the bases are evaluated
+on many directions D (rows) and we solve Y(D) M = Y(D R) (the row d R is R^T d written as a row). The result is
+exact up to rounding, because the relation holds for every direction.
 """
 import numpy as np
 
@@ -22,7 +22,7 @@ DIREZIONI /= np.linalg.norm(DIREZIONI, axis=1, keepdims=True)
 
 
 def basi(d):
-    """Le 16 funzioni base (gradi 0-3) nelle direzioni unitarie d (N,3) -> (N,16), nell'ordine di Inria."""
+    """The 16 basis functions (degrees 0-3) at the unit directions d (N,3) -> (N,16), in Inria's order."""
     x, y, z = d[:, 0], d[:, 1], d[:, 2]
     xx, yy, zz, xy, yz, xz = x * x, y * y, z * z, x * y, y * z, x * z
     return np.stack([np.full_like(x, C0),
@@ -34,6 +34,6 @@ def basi(d):
 
 
 def matrice_rotazione(R):
-    """M (16 x 16) tale che i coefficienti ruotati siano k' = M k (k: 16 per canale)."""
-    # Y(D) M = Y(D R): allora per ogni d, Y(d) (M k) = Y(R^T d) k
+    """M (16 x 16) such that the rotated coefficients are k' = M k (k: 16 per channel)."""
+    # Y(D) M = Y(D R): then for every d, Y(d) (M k) = Y(R^T d) k
     return np.linalg.lstsq(basi(DIREZIONI), basi(DIREZIONI @ R), rcond=None)[0]

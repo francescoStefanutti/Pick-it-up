@@ -1,6 +1,6 @@
-# Uso (ambiente cv, dalla cartella ml-hugs):
+# Usage (cv environment, from the ml-hugs folder):
 #     python -m progetto.selezione.voto data/stanza2/maschere/borraccia
-# Sul Mac: PACCHETTO=~/Downloads/pacchetto_stanza2 python -m progetto.selezione.voto <cartella delle maschere>
+# On the Mac: PACCHETTO=~/Downloads/pacchetto_stanza2 python -m progetto.selezione.voto <masks folder>
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -24,39 +24,39 @@ visibili = np.zeros(len(points))
 dentro = np.zeros(len(points))
 nomi = sorted(f for f in os.listdir(cartella_maschere) if f.endswith(".png"))
 valutazione = nomi[::5]
-# Il problema: una foto dice in che direzione sta il guanto, non a che distanza.
+# The problem: a photo tells in which direction the glove is, not at what distance.
 
-# Pensa alla foto come a una finestra. 
-# Il bianco della maschera dice: “il guanto si vede 
-# attraverso questo pezzo di finestra”. 
-# Però attraverso quel pezzo di finestra, 
-# oltre al guanto, passano anche tutte le cose 
-# allineate dietro, come il piano di lavoro o il muro. 
-# Se proietti nella foto un punto del muro che sta proprio dietro al guanto,
-# cade anche lui sul bianco. 
-# Con una foto sola, guanto e muro dietro sono indistinguibili.
-# La soluzione: guardare da tanti lati.
-# Prendi quel punto del muro e seguilo nelle foto:
-# foto scattata di fronte: il muro sta dietro al guanto, cade sul bianco e vota “guanto”;
-# foto scattata di lato: il guanto non è più davanti a quel pezzo di muro,
-# cade sul nero e vota “non guanto”;
-# foto scattata dall’altro lato: cade sul nero e vota “non guanto”.
+# Think of the photo as a window.
+# The white of the mask says: "the glove is seen
+# through this piece of window".
+# But through that piece of window,
+# besides the glove, all the things
+# aligned behind it also pass, like the worktop or the wall.
+# If you project into the photo a point of the wall that is right behind the glove,
+# it also falls on the white.
+# With a single photo, the glove and the wall behind it are indistinguishable.
+# The solution: look from many sides.
+# Take that point of the wall and follow it in the photos:
+# photo taken from the front: the wall is behind the glove, it falls on the white and votes "glove";
+# photo taken from the side: the glove is no longer in front of that piece of wall,
+# it falls on the black and votes "not glove";
+# photo taken from the other side: it falls on the black and votes "not glove".
 
-# Su 60 foto, il punto del muro cade sul bianco solo nelle poche in cui il guanto gli sta davanti, 
-# quindi prende una percentuale bassa.
+# Out of 60 photos, the point of the wall falls on the white only in the few where the glove is in front of it,
+# so it gets a low percentage.
 for view in views:
     nome = os.path.basename(view["name"])
     percorso = os.path.join(cartella_maschere, nome)
-    #salto le foto che non hanno una maschera
+    #skip the photos that have no mask
     if not os.path.exists(percorso): continue
     if nome in valutazione: continue
     maschera = np.array(Image.open(percorso)) > 0
     u, v, seen = proiezione_veloce(view["camera"], points, view["width"], view["height"])
     visibili += np.where(seen==1, 1,0)
-    #costringo righe e colonne a stare dentro l'immagine
+    #force rows and columns to stay inside the image
     righe = np.clip(v.astype(int), 0, view["height"] - 1)
     colonne = np.clip(u.astype(int), 0, view["width"] - 1)
-    #i valori che non venivano presi vengono scartati dalla condizione seen==1
+    #the values that were not taken are discarded by the condition seen==1
     dentro += np.where((seen ==1) & (maschera[righe,colonne]==1), 1,0)
 punteggio = dentro / np.maximum(visibili, 1)
 scelti = (punteggio >= 0.5) & (visibili >= 5)
@@ -68,7 +68,7 @@ np.save("export/stanza2_selezione_voto.npy", scelti_tutti)
 print("max foto che vedono un punto:", visibili.max())
 print("max voti sul bianco:", dentro.max())
 print("punteggio massimo:", punteggio.max())
-#test disegno su foto 1
+#drawing test on photo 1
 view = views[1]
 foto = np.array(Image.open(view["path"]))
 u, v, seen = proiezione_veloce(view["camera"], points, view["width"], view["height"])

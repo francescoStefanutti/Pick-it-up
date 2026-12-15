@@ -1,14 +1,14 @@
 """
-estrai_fotogrammi.py - dal video della persona (C) le immagini per NeuMan: data/<SEQ>/raw_720p/NNNNN.png.
+estrai_fotogrammi.py - from the video of the person (C) the images for NeuMan: data/<SEQ>/raw_720p/NNNNN.png.
 
-Come progetto/riprese/estrai_fotogrammi.py: il video si legge una volta con ffmpeg (rotazione del telefono applicata),
-ridotto a LARGHEZZA x ALTEZZA (720x1280, verticale: lo stesso numero di pixel di stanza, gia' provato con NeuMan e
-HUGS sulla T4); per ogni gruppo di OGNI fotogrammi si tiene il piu' nitido (varianza del laplaciano).
-OGNI = 15 (2 al secondo a 30 fps), oppure di piu' se cosi' si superano MAX_FOTO immagini (NeuMan rallenta, e su
-stanza 369 fotogrammi non avevano dato una persona migliore di 124). Numerazione consecutiva 00000, 00001, ...,
-come vuole NeuMan; la corrispondenza con il video e' in data/<SEQ>/fotogrammi_video.txt.
+Like progetto/riprese/estrai_fotogrammi.py: the video is read once with ffmpeg (phone rotation applied),
+reduced to LARGHEZZA x ALTEZZA (720x1280, vertical: the same number of pixels as stanza, already tested with NeuMan and
+HUGS on the T4); for each group of OGNI frames the sharpest one is kept (variance of the Laplacian).
+OGNI = 15 (2 per second at 30 fps), or more if that would exceed MAX_FOTO images (NeuMan slows down, and on
+stanza 369 frames had not given a better person than 124). Consecutive numbering 00000, 00001, ...,
+as NeuMan wants; the correspondence with the video is in data/<SEQ>/fotogrammi_video.txt.
 
-Uso (ambiente cv, dalla cartella ml-hugs): VIDEO=percorso.mp4 USCITA=cartella python -m progetto.persona.estrai_fotogrammi
+Usage (cv environment, from the ml-hugs folder): VIDEO=path.mp4 USCITA=folder python -m progetto.persona.estrai_fotogrammi
 """
 import math
 import os
@@ -20,13 +20,13 @@ import numpy as np
 
 VIDEO = os.environ.get("VIDEO", "data/riprese/C_persona.mp4")
 USCITA = os.environ.get("USCITA", "data/persona")
-LARGHEZZA, ALTEZZA = 720, 1280                     # verticale (video C); orizzontale se il video lo e' (sotto)
+LARGHEZZA, ALTEZZA = 720, 1280                     # vertical (video C); horizontal if the video is (below)
 MAX_FOTO = 300
 
 
 
 def nitidezza(rgb):
-    """Varianza del laplaciano sull'immagine in grigio (come in progetto/riprese/estrai_fotogrammi.py)."""
+    """Variance of the Laplacian on the grey image (as in progetto/riprese/estrai_fotogrammi.py)."""
     g = rgb.astype(np.float32).mean(2)
     lap = g[1:-1, 2:] + g[1:-1, :-2] + g[2:, 1:-1] + g[:-2, 1:-1] - 4 * g[1:-1, 1:-1]
     return lap.var()
@@ -35,11 +35,11 @@ def nitidezza(rgb):
 totale = int(subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries",
                              "stream=nb_read_packets", "-of", "csv=p=0", VIDEO], capture_output=True, text=True).stdout)
 OGNI = max(15, math.ceil(totale / MAX_FOTO))
-# orientamento dopo la rotazione del telefono (ffmpeg la applica prima dei filtri): un video orizzontale (9 dicembre)
-# diventa 1280x720, stesso numero di pixel
+# orientation after the phone rotation (ffmpeg applies it before the filters): a horizontal video (9 December)
+# becomes 1280x720, same number of pixels
 primo = subprocess.run(["ffmpeg", "-v", "error", "-i", VIDEO, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray",
                         "-vf", "scale='if(gt(iw,ih),2,1)':'if(gt(iw,ih),1,3)'", "-"], capture_output=True).stdout
-if len(primo) == 2:                                # 2x1 pixel se orizzontale, 1x3 se verticale
+if len(primo) == 2:                                # 2x1 pixels if horizontal, 1x3 if vertical
     LARGHEZZA, ALTEZZA = ALTEZZA, LARGHEZZA
 os.makedirs(f"{USCITA}/raw_720p", exist_ok=True)
 lettore = subprocess.Popen(["ffmpeg", "-v", "error", "-i", VIDEO, "-vf", f"scale={LARGHEZZA}:{ALTEZZA}:flags=area",
