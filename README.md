@@ -11,8 +11,8 @@ The user clicks an object in a frame; the object is selected in 3D, measured, re
 filled in from a second video of the empty table), and a human avatar reaches over the table, grasps it and lifts it.
 
 The avatar comes from [HUGS: Human Gaussian Splats](https://github.com/apple/ml-hugs) (Apple, CVPR 2024),
-used almost unchanged. This repository starts from a copy of `apple/ml-hugs`; our code lives in `progetto/`
-(comments and docstrings are in English; file, variable and folder names, printed messages and notes are in Italian). The original HUGS README is kept in [README_HUGS.md](README_HUGS.md).
+used almost unchanged. This repository starts from a copy of `apple/ml-hugs`; our code lives in `project/`
+(file and folder names, comments and docstrings are in English; variable names, printed messages and notes are in Italian). The original HUGS README is kept in [README_HUGS.md](README_HUGS.md).
 
 ## Data
 
@@ -81,23 +81,24 @@ click gives empty masks in 32 views and a weighted IoU of 0.39; a second click w
 ## Repository layout
 
 ```
-progetto/
-  clicca_e_anima.sh   the whole chain, from the click to the video
-  riprese/            sharpest frames from videos A and B
+project/
+  click_and_animate.sh  the whole chain, from the click to the video
+  recordings/         sharpest frames from videos A and B
   colmap/             joint COLMAP of A and B; dense depth maps
-  riferimento/        metric scale and reference frame from the measured table
-  scena/              Gaussian scenes of A and B with gsplat
-  dati/               data package for the selection (images, cameras, depth)
-  selezione/          SAM 2 masks, the three voting methods, evaluation
-  localizzazione/     table plane and PCA of the selected object
-  rimozione/          object removal
-  riempimento/        filling the table from the empty-table scene
-  trasporto/          avatar placement, arm IK, object transport, final video
-  comune/             shared code: gsplat rendering, metric cameras, SH rotation
-  esportazione/       Gaussians of the posed avatar from HUGS
-  persona/            avatar from video C: frames, checks of scale, silhouettes and training
+  reference/          metric scale and reference frame from the measured table
+  scene/              Gaussian scenes of A and B with gsplat
+  package/            data package for the selection (images, cameras, depth)
+  selection/          SAM 2 masks, the three voting methods, evaluation
+  localization/       table plane and PCA of the selected object
+  removal/            object removal
+  filling/            filling the table from the empty-table scene
+  transport/          avatar placement, arm IK, object transport, final video
+  common/             shared code: gsplat rendering, metric cameras, SH rotation
+  avatar_export/      Gaussians of the posed avatar from HUGS
+  person/             avatar from video C: frames, checks of scale, silhouettes and training
   neuman/             NeuMan preprocessing (Dockerfile and fixes) and conversion to the HUGS format
   vm/                 scripts for the cloud GPU (T4) used for COLMAP, scene training, NeuMan and HUGS
+                      (kept as they ran: they still use the old Italian paths, `progetto/...`)
 hugs/ scripts/ cfg_files/ submodules/ main.py
                       HUGS by Apple, with small fixes listed in NOTE.md
 NOTE.md               development log, one entry per task (Italian)
@@ -128,7 +129,7 @@ Three conda environments, which exchange data only through files in `export/`:
   (only for the masks; on a Mac it runs with `DISPOSITIVO=mps`).
 
 Tested on WSL2 (Ubuntu 22.04) with an RTX 4060 Laptop GPU (8 GB); COLMAP, scene training, NeuMan and HUGS training
-ran on a Google Cloud VM with a T4 (`progetto/vm/`).
+ran on a Google Cloud VM with a T4 (`project/vm/`).
 
 Data and models are never committed, because of their licenses (`data/`, `output/`, `export/`, `*.pth`, `*.npz`
 are in `.gitignore`): SMPL v1.1.0 from [smpl.is.tue.mpg.de](https://smpl.is.tue.mpg.de/), the HUGS pretrained
@@ -139,7 +140,7 @@ models with `bash scripts/prepare_data_models.sh`, AMASS from [amass.is.tue.mpg.
 Everything runs from the repository root with `python -m`. Once the scene is built, the whole chain is one command:
 
 ```bash
-bash progetto/clicca_e_anima.sh borraccia     # click on the object, confirm the mask, then everything else
+bash project/click_and_animate.sh borraccia     # click on the object, confirm the mask, then everything else
 ```
 
 It runs, switching environment at each step: SAM 2 masks (`sam2`), visibility-aware vote (`cv`), avatar placement
@@ -148,7 +149,7 @@ It runs, switching environment at each step: SAM 2 masks (`sam2`), visibility-aw
 
 ```bash
 conda activate cv
-python -m progetto.selezione.valutazione data/stanza2/maschere/<object> export/stanza2_selezione_visibilita.npy <object>
+python -m project.selection.evaluation data/stanza2/maschere/<object> export/stanza2_selezione_visibilita.npy <object>
 ```
 
 ## Status

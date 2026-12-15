@@ -1,0 +1,98 @@
+--- originale/export_alignment.py
++++ project/neuman/export_alignment.py
+@@ -4,6 +4,13 @@
+ 
+ '''
+ Alignment the estimated SMPL mesh(ROMP) to the reconstructed sparse scene(COLMAP).
++
++Copia modificata dal nostro gruppo (progetto/neuman/export_alignment.py), da mettere al posto di
++/neuman/preprocess/export_alignment.py nel container. Differenze dall'originale (vedi export_alignment.diff):
++1. pavimento: l'originale prende il piano con piu' punti, che nella scena stanza e' una parete. Qui si
++   estraggono piu' piani e si sceglie il piu' basso tra quelli orizzontali (trova_pavimento);
++2. piu' persone in un fotogramma: l'originale si ferma; qui si tiene quella con piu' articolazioni 2D
++   dentro la maschera di Detectron2 (scegli_persona).
+ '''
+ import sys
+ sys.path.append('..')
+@@ -13,6 +20,7 @@
+ import copy
+ 
+ import torch
++import imageio
+ import joblib
+ import numpy as np
+ import open3d as o3d
+@@ -46,8 +54,8 @@
+         for file in sorted(files):
+             if file.endswith('npz'):
+                 cur_res = np.load(os.path.join(cur, file), allow_pickle=True)['results']
+-                assert len(cur_res) == 1
+-                cur_res = cur_res[0]
++                assert len(cur_res) >= 1
++                cur_res = scegli_persona(cur_res, romp_output_dir, file)
+                 vibe_estimates['verts'].append(cur_res['verts'])
+                 vibe_estimates['joints3d'].append(cur_res['j3d_all54'])
+                 vibe_estimates['joints2d_img_coord'].append(cur_res['pj2d_org'])
+@@ -65,6 +73,53 @@
+     print(f'dumped ROMP results to pkl at {dump_path}')
+ 
+ 
++def scegli_persona(risultati, romp_output_dir, file):
++    """Una sola persona per fotogramma: se ROMP ne trova piu' di una, quella con piu' articolazioni 2D
++    (pj2d_org, in pixel) dentro la maschera di Detectron2 (output/segmentations, 0 = persona)."""
++    if len(risultati) == 1:
++        return risultati[0]
++    nome = file.split('_')[-2] + '.png'                       # '..._images_00077_png.npz' -> '00077.png'
++    maschera = imageio.imread(os.path.join(romp_output_dir, '../segmentations', nome + '.png')) == 0
++    h, w = maschera.shape
++    conteggi = []
++    for r in risultati:
++        u, v = np.round(r['pj2d_org'][:, :2]).astype(int).T
++        dentro = (u >= 0) & (u < w) & (v >= 0) & (v < h)
++        conteggi.append(int(maschera[v[dentro], u[dentro]].sum()))
++    scelta = int(np.argmax(conteggi))
++    print(f'{nome}: {len(risultati)} persone da ROMP, articolazioni nella maschera {conteggi}, tengo la {scelta}')
++    return risultati[scelta]
++
++
++def trova_pavimento(scene, pcd, n_piani=8, max_gradi=15, min_punti=100):
++    """Piano del pavimento: il piu' basso tra i piani orizzontali trovati da RANSAC.
++    Si estraggono n_piani piani uno dopo l'altro (stessa chiamata dell'originale, togliendo ogni volta i punti
++    del piano trovato); orizzontale = normale entro max_gradi dal "giu'", cioe' dalla direzione verso il basso
++    delle immagini media su tutte le telecamere (telefono tenuto dritto); piu' basso = quota mediana dei suoi
++    punti lungo il giu' piu' grande. Cosi' non si prende ne' una parete ne' il piano del tavolo."""
++    giu = np.mean([cap.cam_pose.camera_to_world[:3, :3] @ np.array([0, 1, 0]) for cap in scene.captures], axis=0)
++    giu /= np.linalg.norm(giu)
++    punti = np.asarray(pcd.points)
++    resto = np.arange(len(punti))
++    migliore = None
++    for k in range(n_piani):
++        if len(resto) < min_punti:
++            break
++        parte = o3d.geometry.PointCloud()
++        parte.points = o3d.utility.Vector3dVector(punti[resto])
++        modello, inl = parte.segment_plane(0.02, 3, 1000)
++        modello = np.array(modello)
++        gradi = np.degrees(np.arccos(min(abs(modello[:3] @ giu) / np.linalg.norm(modello[:3]), 1.0)))
++        quota = float(np.median(punti[resto][inl] @ giu))
++        print(f'piano {k + 1}: {len(inl)} punti, {gradi:.1f} gradi dall\'orizzontale, quota {quota:.3f}')
++        if gradi < max_gradi and len(inl) >= min_punti and (migliore is None or quota > migliore[0]):
++            migliore = (quota, modello, k + 1)
++        resto = np.delete(resto, inl)
++    assert migliore is not None, 'nessun piano orizzontale trovato'
++    print(f'pavimento: piano {migliore[2]}, modello {np.round(migliore[1], 4)}')
++    return migliore[1]
++
++
+ def read_smpl(opt, scene=None):
+     if opt.smpl_estimator == 'vibe':
+         return read_vibe_estimates(opt.raw_smpl)
+@@ -156,7 +211,7 @@
+     pcd.points = o3d.utility.Vector3dVector(scene.point_cloud[:, :3])
+     pcd.colors = o3d.utility.Vector3dVector(scene.point_cloud[:, 3:] / 255)
+ 
+-    plane_model, inliers = pcd.segment_plane(0.02, 3, 1000)
++    plane_model = trova_pavimento(scene, pcd)       # originale: plane_model, inliers = pcd.segment_plane(0.02, 3, 1000)
+     pcd.points = o3d.utility.Vector3dVector(scene.point_cloud[:, :3])
+     pcd.colors = o3d.utility.Vector3dVector(scene.point_cloud[:, 3:] / 255)
+     inliers = np.abs(np.sum(np.multiply(scene.point_cloud[:, :3], plane_model[:3]), axis=1) + plane_model[3]) < 0.02

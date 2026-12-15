@@ -884,3 +884,48 @@ Totale: 2,5–3,5 giorni di lavoro e ~3–5 $ di VM. Su `lab` 4D-Humans non avev
 - File toccati: `CONTESTO.md` (non piu' tracciato), `README.md`, `NOTE.md`, `progetto/STATO.md`.
 - Problemi e soluzioni: chi fa `git pull` si vede cancellare `CONTESTO.md` dalla propria copia: per Ludovica conta `progetto/STATO.md`.
 - Prossimo passo: consegna.
+
+## 2026-12-15 · Cartelle e script in inglese
+- Cosa: `progetto/` -> `project/`, sottocartelle e script rinominati in inglese con `git mv` (storia conservata); import,
+  comandi `python -m`, percorsi nei documenti, README e `STATO.md` aggiornati. Restano in italiano nomi delle variabili,
+  messaggi, campi dei `.npz` e cartelle di dati/uscite (`data/stanza2/maschere`, `output/progetto/...`).
+  `project/vm/` spostata ma non modificata: i suoi script usano ancora i vecchi percorsi.
+- Corrispondenze (cartelle: colmap, comune->common, dati->package, esportazione->avatar_export, localizzazione->localization,
+  persona->person, riempimento->filling, riferimento->reference, rimozione->removal, riprese->recordings, scena->scene,
+  selezione->selection, trasporto->transport):
+  `clicca_e_anima.sh` -> `click_and_animate.sh`
+  `colmap/congiunto.py` -> `colmap/joint.py`
+  `colmap/denso.py` -> `colmap/dense.py`
+  `comune/armoniche.py` -> `common/sh_rotation.py`
+  `comune/colmap_metrico.py` -> `common/colmap_metric.py`
+  `comune/render_gsplat.py` -> `common/render_gsplat.py`
+  `dati/pacchetto_stanza2.py` -> `package/package_stanza2.py`
+  `dati/LEGGIMI_stanza2.md` -> `package/README_stanza2.md`
+  `esportazione/export_utils.py` -> `avatar_export/export_utils.py`
+  `localizzazione/localizza.py` -> `localization/localize.py`
+  `neuman/neuman_a_hugs.py` -> `neuman/neuman_to_hugs.py`
+  `persona/confronta_avatar.py` -> `person/compare_avatars.py`
+  `persona/controlla_addestramento.py` -> `person/check_training.py`
+  `persona/controlla_sagome.py` -> `person/check_silhouettes.py`
+  `persona/controlla_scala.py` -> `person/check_scale.py`
+  `persona/estrai_fotogrammi.py` -> `person/extract_frames.py`
+  `riempimento/riempi.py` -> `filling/fill.py`
+  `riferimento/metro.py` -> `reference/metric.py`
+  `rimozione/rimuovi.py` -> `removal/remove.py`
+  `riprese/estrai_fotogrammi.py` -> `recordings/extract_frames.py`
+  `scena/addestra_scena.py` -> `scene/train_scene.py`
+  `selezione/maschere.py` -> `selection/masks.py`
+  `selezione/voto.py` -> `selection/vote.py`
+  `selezione/voto_visibilita.py` -> `selection/vote_visibility.py`
+  `selezione/voto_pesato.py` -> `selection/vote_weighted.py`
+  `selezione/selezione_pesata.py` -> `selection/weighted_selection.py`
+  `selezione/valutazione.py` -> `selection/evaluation.py`
+  `selezione/proiezione_veloce.py` -> `selection/fast_projection.py`
+  `selezione/colmap_io.py` -> `selection/colmap_io.py`
+  `trasporto/posiziona.py` -> `transport/place.py`
+  `trasporto/sequenza.py` -> `transport/sequence.py`
+  `trasporto/veste.py` -> `transport/dress.py`
+  `trasporto/video.py` -> `transport/video.py`
+- Problemi e soluzioni: `.gitignore` ignora `export/` e `data/` a ogni livello, quindi `esportazione` -> `avatar_export`
+  e `dati` -> `package`. Verifica: compilazione, import, catena completa sulla borraccia con `MASCHERE_PRONTE=1`.
+- Prossimo passo: dire a Ludovica dei nomi nuovi (il suo branch ha i vecchi percorsi); consegna.
