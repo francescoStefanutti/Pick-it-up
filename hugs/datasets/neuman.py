@@ -250,7 +250,7 @@ class NeumanDataset(torch.utils.data.Dataset):
             scene.captures = caps
         else:
             self.train_split, _, self.val_split = get_data_splits(scene)
-            # Modifica del gruppo: fotogrammi da non usare, scritti da progetto/neuman/neuman_a_hugs.py
+            # Modifica del gruppo: fotogrammi da non usare, scritti da project/neuman/neuman_to_hugs.py
             excluded_path = f'{dataset_path}/4d_humans/excluded_frames.txt'
             if os.path.exists(excluded_path):
                 excluded = set(np.loadtxt(excluded_path, dtype=int).reshape(-1).tolist())
