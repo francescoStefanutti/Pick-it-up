@@ -31,9 +31,9 @@ def prepara_frames(cartella_foto, cartella_frames, passo=1):
 
 
 def clicca_e_conferma(predictor, state, percorso, frame_idx=0):
-    """Finestra sulla prima foto: clic sull'oggetto, SAM 2 mostra subito la maschera di quella foto (in rosso).
-    Invio = va bene; un altro clic = riprova. Per oggetti piccoli: lente della barra in alto per ingrandire, poi
-    ridisattivarla (i clic con la lente attiva non contano)."""
+    """Window on the first photo: click on the object, SAM 2 immediately shows the mask of that photo (in red).
+    Enter = fine; another click = try again. For small objects: use the magnifier in the top bar to zoom in, then
+    turn it off again (clicks with the magnifier active do not count)."""
     fig, ax = plt.subplots(figsize=(7, 12))
     foto = np.array(Image.open(percorso).convert("RGB"))
     ax.imshow(foto)
@@ -45,13 +45,13 @@ def clicca_e_conferma(predictor, state, percorso, frame_idx=0):
             return
         u, v = evento.xdata, evento.ydata
         if frame_idx == 0:
-            predictor.reset_state(state)                # dimentica il clic precedente
-        # su un'altra foto il nuovo clic sostituisce solo quello della stessa foto (clear_old_points), il primo resta
+            predictor.reset_state(state)                # forget the previous click
+        # on another photo the new click replaces only the one on the same photo (clear_old_points), the first one stays
         _, _, logits = predictor.add_new_points_or_box(
             inference_state=state, frame_idx=frame_idx, obj_id=1,
             points=np.array([[u, v]], dtype=np.float32), labels=np.array([1], dtype=np.int32))
         maschera = (logits[0, 0] > 0).cpu().numpy()
-        for immagine in ax.images[1:]:                  # toglie la maschera disegnata prima
+        for immagine in ax.images[1:]:                  # removes the mask drawn before
             immagine.remove()
         for punto in ax.lines:
             punto.remove()
@@ -82,8 +82,8 @@ def calcola_maschere(cartella_frames, nomi, cartella_maschere, device="mps", sec
         state = predictor.init_state(video_path=cartella_frames)
         u, v = clicca_e_conferma(predictor, state, f"{cartella_frames}/00000.jpg")
         print(f"clic: u={u:.0f}, v={v:.0f}")
-        if secondo:                                     # secondo clic dove l'oggetto rientra dopo essere uscito
-            i = nomi.index(secondo + ".png")             # SAM 2 da solo non lo ritrova piu'
+        if secondo:                                     # second click where the object comes back after leaving the frame
+            i = nomi.index(secondo + ".png")             # SAM 2 alone does not find it again
             u, v = clicca_e_conferma(predictor, state, f"{cartella_frames}/{i:05d}.jpg", frame_idx=i)
             print(f"secondo clic su {secondo}: u={u:.0f}, v={v:.0f}")
         shutil.rmtree(cartella_maschere, ignore_errors=True)
@@ -94,19 +94,19 @@ def calcola_maschere(cartella_frames, nomi, cartella_maschere, device="mps", sec
             Image.fromarray(maschera.astype(np.uint8) * 255).save(os.path.join(cartella_maschere, nome))
 
 
-# Uso, dalla cartella ml-hugs:
-#     sul Mac:  PACCHETTO=~/Downloads/pacchetto_stanza2 OGGETTO=borraccia python -m progetto.selezione.maschere
-#     sul PC:   DISPOSITIVO=cuda OGGETTO=borraccia python -m progetto.selezione.maschere   (ambiente sam2)
-# Si clicca sulla prima foto di A (00000), la stessa vista con cui comincia il video (progetto/trasporto/video.py).
-# Le maschere vanno in data/stanza2/maschere/<OGGETTO>/, dove le leggono i tre voti.
-# SECONDO_CLIC=<foto di A, es. 02087> (facoltativo): secondo clic su quella foto, per un oggetto che esce
-# dall'inquadratura e rientra (la scatola: SAM 2 la perde da 01448 in poi).
+# Usage, from the ml-hugs folder:
+#     on the Mac:  PACCHETTO=~/Downloads/pacchetto_stanza2 OGGETTO=borraccia python -m progetto.selezione.maschere
+#     on the PC:   DISPOSITIVO=cuda OGGETTO=borraccia python -m progetto.selezione.maschere   (sam2 environment)
+# The click is on the first photo of A (00000), the same view the video starts from (progetto/trasporto/video.py).
+# The masks go to data/stanza2/maschere/<OGGETTO>/, where the three votes read them.
+# SECONDO_CLIC=<photo of A, e.g. 02087> (optional): second click on that photo, for an object that leaves
+# the frame and comes back (the box: SAM 2 loses it from 01448 on).
 PACCHETTO = os.path.expanduser(os.environ.get("PACCHETTO", "export/pacchetto_stanza2"))
 OGGETTO = os.environ.get("OGGETTO", "borraccia")
 SECONDO_CLIC = os.environ.get("SECONDO_CLIC")
-DISPOSITIVO = os.environ.get("DISPOSITIVO", "mps")      # "mps" sul Mac, "cuda" sul PC con la GPU NVIDIA
+DISPOSITIVO = os.environ.get("DISPOSITIVO", "mps")      # "mps" on the Mac, "cuda" on the PC with the NVIDIA GPU
 cartella_foto = f"{PACCHETTO}/immagini/A"
-cartella_frames = f"data/stanza2/maschere/frames_{OGGETTO}"      # copie temporanee in jpg per SAM 2
+cartella_frames = f"data/stanza2/maschere/frames_{OGGETTO}"      # temporary jpg copies for SAM 2
 
 nomi = prepara_frames(cartella_foto, cartella_frames, passo=4)
 calcola_maschere(cartella_frames, nomi, f"data/stanza2/maschere/{OGGETTO}", device=DISPOSITIVO, secondo=SECONDO_CLIC)

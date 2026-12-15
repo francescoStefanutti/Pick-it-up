@@ -1,19 +1,19 @@
 """
-congiunto.py - un solo COLMAP con le immagini dei due video (A stanza con gli oggetti, B tavolo vuoto): scena e
-tavolo vuoto nascono nello stesso sistema di riferimento, senza allineamenti dopo.
+congiunto.py - a single COLMAP with the images of both videos (A room with the objects, B empty table): scene and
+empty table are born in the same reference frame, with no alignment afterwards.
 
-Passi (pycolmap con CUDA, ambiente colmap):
-  1. estrazione dei punti SIFT sulla GPU; una telecamera per cartella (A e B: stesso telefono, ma la messa a fuoco
-     puo' cambiare la focale), modello SIMPLE_RADIAL (focale, centro, una distorsione radiale);
-  2. abbinamento sequenziale: ogni immagine con le OVERLAP successive (piu' quelle a distanza 2, 4, 8, ...), e ogni
-     PERIODO immagini una ricerca con il vocabolario delle VICINE immagini piu' simili, per chiudere i giri della
-     stessa ripresa e per collegare A con B. Abbinamento guidato e verifica geometrica (matrice fondamentale);
-  3. ricostruzione incrementale (telecamere e punti 3D);
-  4. immagini raddrizzate (telecamere PINHOLE, niente distorsione: quelle che usano gsplat e i nostri script)
-     e modello in testo.
-Controlli stampati: modelli trovati, immagini registrate per cartella, errore di riproiezione.
+Steps (pycolmap with CUDA, colmap environment):
+  1. extraction of the SIFT points on the GPU; one camera per folder (A and B: same phone, but the focus
+     can change the focal length), SIMPLE_RADIAL model (focal length, centre, one radial distortion);
+  2. sequential matching: each image with the next OVERLAP ones (plus those at distance 2, 4, 8, ...), and every
+     PERIODO images a vocabulary search for the VICINE most similar images, to close the loops of the
+     same recording and to link A with B. Guided matching and geometric verification (fundamental matrix);
+  3. incremental reconstruction (cameras and 3D points);
+  4. undistorted images (PINHOLE cameras, no distortion: the ones used by gsplat and our scripts)
+     and model in text format.
+Printed checks: models found, registered images per folder, reprojection error.
 
-Uso (ambiente colmap, dalla cartella ml-hugs), dopo progetto.riprese.estrai_fotogrammi:
+Usage (colmap environment, from the ml-hugs folder), after progetto.riprese.estrai_fotogrammi:
     python -m progetto.colmap.congiunto
 """
 import os
@@ -22,80 +22,80 @@ import time
 import pycolmap
 
 SEQ = "stanza2"
-IMMAGINI = f"data/{SEQ}/immagini"             # cartella con due sottocartelle, A/ e B/, con le foto già estratte dai video
+IMMAGINI = f"data/{SEQ}/immagini"             # folder with two subfolders, A/ and B/, with the photos already extracted from the videos
 USCITA = f"data/{SEQ}/colmap"
-VOCABOLARIO = "data/colmap/vocab_tree_faiss_flickr100K_words256K.bin"   # Il vocabolario trova, per una foto, le 50 più simili in tutto l'insieme (VICINE = 50), anche se sono lontane nel tempo o stanno nell'altro video. il vocabolario non è addestrato sulle nostre foto
-PUNTI_MAX = 8192                              # punti SIFT al massimo per immagine
+VOCABOLARIO = "data/colmap/vocab_tree_faiss_flickr100K_words256K.bin"   # For a photo, the vocabulary finds the 50 most similar ones in the whole set (VICINE = 50), even if they are far in time or belong to the other video. The vocabulary is not trained on our photos
+PUNTI_MAX = 8192                              # maximum SIFT points per image
 OVERLAP, PERIODO, VICINE = 10, 10, 50
 
 os.makedirs(USCITA, exist_ok=True)
-db = f"{USCITA}/database.db"        # è il file dove COLMAP salva punti e abbinamenti.
+db = f"{USCITA}/database.db"        # the file where COLMAP saves points and matches.
 if os.path.exists(db):
-    os.remove(db)                   # Se esiste già lo cancella, così ogni lancio riparte da zero e non mescola risultati vecchi e nuovi.
-nomi = [f"{v}/{f}" for v in ("A", "B") for f in sorted(os.listdir(f"{IMMAGINI}/{v}"))]   # è l'elenco delle foto: prima tutte quelle di A, poi quelle di B, ciascun gruppo in ordine di nome, cioè in ordine di tempo. L'ordine conta, perché l'abbinamento "sequenziale" del passo 2 confronta ogni foto con quelle che la seguono nell'elenco.
+    os.remove(db)                   # If it already exists it is deleted, so every run starts from scratch and does not mix old and new results.
+nomi = [f"{v}/{f}" for v in ("A", "B") for f in sorted(os.listdir(f"{IMMAGINI}/{v}"))]   # the list of photos: first all those of A, then those of B, each group in name order, i.e. in time order. The order matters, because the "sequential" matching of step 2 compares each photo with the ones that follow it in the list.
 print(f"{len(nomi)} immagini")
 
-# 1. estrazione con metodo sift: apre ogni foto e cerca i punti caratteristici. per ognuno salva poi la posizione e il descrittore
+# 1. SIFT extraction: opens each photo and looks for keypoints; for each one it saves the position and the descriptor
 inizio = time.time()
-estrazione = pycolmap.FeatureExtractionOptions() # per settare opzioni di sift sul come cercare i èunti
-estrazione.use_gpu = True                        # per fare girare su gpu
-estrazione.sift.max_num_features = PUNTI_MAX     # max punti caratteristici
-lettore = pycolmap.ImageReaderOptions()          # per dire come leggere le foto e che telecamera assegnare a ognuna.
-lettore.camera_model = "SIMPLE_RADIAL"           # modello della telecamera che COLMAP dovrà stimare.
-# chiamata 
+estrazione = pycolmap.FeatureExtractionOptions() # to set the SIFT options on how to look for the points
+estrazione.use_gpu = True                        # to run on the GPU
+estrazione.sift.max_num_features = PUNTI_MAX     # max keypoints
+lettore = pycolmap.ImageReaderOptions()          # to say how to read the photos and which camera to assign to each one.
+lettore.camera_model = "SIMPLE_RADIAL"           # camera model that COLMAP will have to estimate.
+# call
 pycolmap.extract_features(db, IMMAGINI, image_names=nomi, camera_mode=pycolmap.CameraMode.PER_FOLDER, reader_options=lettore, extraction_options=estrazione, device=pycolmap.Device.cuda)
-# per camera in colmap si intende: 
-# descriver com'è fatto l'obiettivo: focale, centro dell'immagine, distorsione. È la matrice K.
-# in questo caso abbiamo detto di creare una telecamera per cartella. COLMAP guarda la parte prima della / (A o B) e crea due telecamere, una per A e una per B, con diversa focale
+# in COLMAP a camera means:
+# describing what the lens is like: focal length, image centre, distortion. It is the matrix K.
+# here we asked for one camera per folder. COLMAP looks at the part before the / (A or B) and creates two cameras, one for A and one for B, with different focal lengths
 print(f"1. estrazione: {time.time() - inizio:.0f} s")
 
-# 2. abbinamento sequenziale con chiusura dei giri. 
-# dopo il blocco 1 ogni foto ha i suoi punti caratteristici, ma le foto non sono ancora collegate tra loro. Questo blocco crea i collegamenti: decide quali coppie di foto confrontare e, per ognuna, quali punti delle due foto sono lo stesso punto della stanza.
+# 2. sequential matching with loop closure.
+# after block 1 each photo has its keypoints, but the photos are not yet linked to each other. This block creates the links: it decides which pairs of photos to compare and, for each pair, which points of the two photos are the same point of the room.
 inizio = time.time()
-# prima regola confronto
-coppie = pycolmap.SequentialPairingOptions() # invece che confrontare tutte le foto con tute, confronta solo le foto vicine nel tempo
-coppie.overlap = OVERLAP                     # confronta ogni foto con le 10 che la seguono nell'elenco
-coppie.quadratic_overlap = True              # ogni tanto qualche salto più lungo.
-# seconda regola confronto
-coppie.loop_detection = True                 # si confrontano anche le foto simili, ovunque siano
-coppie.loop_detection_period = PERIODO       # ogni 10 foto (PERIODO) se ne prende l'impronta (le "parole visive")
-coppie.loop_detection_num_images = VICINE    # si cercano le 50 foto più simili in tutto l'elenco (VICINE)
-coppie.vocab_tree_path = VOCABOLARIO         # si sfrutta il dizionario per trovare le vicine
-# come confrontare una coppia una volta trovata
-abbinamento = pycolmap.FeatureMatchingOptions() # per definire impostanzioni abbinamento
+# first comparison rule
+coppie = pycolmap.SequentialPairingOptions() # instead of comparing every photo with every other, compare only photos that are close in time
+coppie.overlap = OVERLAP                     # compare each photo with the 10 that follow it in the list
+coppie.quadratic_overlap = True              # every now and then some longer jumps.
+# second comparison rule
+coppie.loop_detection = True                 # similar photos are compared too, wherever they are
+coppie.loop_detection_period = PERIODO       # every 10 photos (PERIODO) one takes its fingerprint (the "visual words")
+coppie.loop_detection_num_images = VICINE    # the 50 most similar photos in the whole list are searched (VICINE)
+coppie.vocab_tree_path = VOCABOLARIO         # the vocabulary is used to find the neighbours
+# how to compare a pair once it is found
+abbinamento = pycolmap.FeatureMatchingOptions() # to set the matching options
 abbinamento.use_gpu = True
-abbinamento.guided_matching = True  # di base colmap già usa somiglianza descrittori e controllo geometria (matrice fondamentale con ransac), qui aggiunge anche la ricerca guidata solo sulla linea epipolare
-# chiamata finale abbinamento
+abbinamento.guided_matching = True  # by default COLMAP already uses descriptor similarity and a geometric check (fundamental matrix with RANSAC); here we also add the guided search only along the epipolar line
+# final matching call
 pycolmap.match_sequential(db, matching_options=abbinamento, pairing_options=coppie, device=pycolmap.Device.cuda)
 print(f"2. abbinamento: {time.time() - inizio:.0f} s")
 
-# 3. ricostruzione incrementale
-# COLMAP ha ora la rete di collegamenti tra le foto. Da questa rete costruisce la ricostruzione vera: dove stava il telefono in ogni foto e dove stanno i punti nella stanza.
+# 3. incremental reconstruction
+# COLMAP now has the network of links between the photos. From this network it builds the actual reconstruction: where the phone was in each photo and where the points are in the room.
 inizio = time.time()
-modelli = pycolmap.incremental_mapping(db, IMMAGINI, f"{USCITA}/sparse") # unica chiamata, dentro c'è tutta la structure from motion
-# Parte da due foto con molti punti in comune, Dagli abbinamenti ricava come la seconda telecamera è spostata e ruotata rispetto alla prima, e triangola i primi punti 3D: il punto è dove si incontrano i due raggi.
-# Aggiunge una foto alla volta. Sceglie una foto che vede molti punti già ricostruiti eonoscendo dove stanno quei punti in 3D e dove appaiono nella foto, calcola dove stava il telefono e Poi triangola i punti nuovi che quella foto vede insieme alle altre.
+modelli = pycolmap.incremental_mapping(db, IMMAGINI, f"{USCITA}/sparse") # a single call, the whole structure from motion is inside
+# It starts from two photos with many points in common. From the matches it obtains how the second camera is moved and rotated with respect to the first, and triangulates the first 3D points: the point is where the two rays meet.
+# It adds one photo at a time. It picks a photo that sees many already reconstructed points; knowing where those points are in 3D and where they appear in the photo, it computes where the phone was, and then triangulates the new points that this photo sees together with the others.
 print(f"3. ricostruzione: {time.time() - inizio:.0f} s, {len(modelli)} modelli")
-#controlli
+# checks
 for k, m in modelli.items():
-    registrate = [m.images[i].name for i in m.reg_image_ids()]   # Per ogni modello (k è il numero, m la ricostruzione) prende i nomi delle foto registrate, cioè quelle per cui COLMAP è riuscito a calcolare la posizione del telefono.
+    registrate = [m.images[i].name for i in m.reg_image_ids()]   # For each model (k is the number, m the reconstruction) it takes the names of the registered photos, i.e. those for which COLMAP managed to compute the position of the phone.
     print(f"   modello {k}: A {sum(n.startswith('A/') for n in registrate)}, B {sum(n.startswith('B/') for n in registrate)} " 
-          f"immagini registrate, {m.num_points3D()} punti, errore medio {m.compute_mean_reprojection_error():.2f} px, " # Quante foto di A e quante di B ha registrato, Quanti punti 3D, L'errore medio di riproiezione
-          f"{m.num_cameras()} telecamere")  # quante telecamere
-k = max(modelli, key=lambda k: modelli[k].num_reg_images())        # Se i modelli sono più di uno, tiene quello con più foto registrate. max scorre i numeri dei modelli e, con key, li confronta per numero di foto registrate
+          f"immagini registrate, {m.num_points3D()} punti, errore medio {m.compute_mean_reprojection_error():.2f} px, " # How many photos of A and how many of B were registered, how many 3D points, the mean reprojection error
+          f"{m.num_cameras()} telecamere")  # how many cameras
+k = max(modelli, key=lambda k: modelli[k].num_reg_images())        # If there is more than one model, it keeps the one with the most registered photos. max runs over the model numbers and, with key, compares them by number of registered photos
 print(f"   si tiene il modello {k}")
 
-# 4. raddrizzamento e modello in testo
-# telecamera che ha distorsione: nelle foto originali le linee dritte vicino ai bordi sono leggermente curve. gsplat e i nostri script usano invece il modello pinhole puro del capitolo A della teoria,
+# 4. undistortion and model in text format
+# camera with distortion: in the original photos straight lines near the borders are slightly curved. gsplat and our scripts instead use the pure pinhole model of chapter A of the theory,
 inizio = time.time()
-pycolmap.undistort_images(f"{USCITA}/raddrizzate", f"{USCITA}/sparse/{k}", IMMAGINI) # Per ogni foto COLMAP conosce la distorsione stimata (il coefficiente k della telecamera SIMPLE_RADIAL). Calcola allora dove ogni pixel sarebbe caduto con un obiettivo perfetto e ricrea l'immagine cos.
-# corregge sia le foto (raddrizzate) che il modello (sparse). il modello ha ora tipo pinhole
-raddrizzato = pycolmap.Reconstruction(f"{USCITA}/raddrizzate/sparse") # COLMAP salva i modelli in un formato binario, compatto ma illeggibile senza la sua libreria, queste righe lo lo riscrivono in test
+pycolmap.undistort_images(f"{USCITA}/raddrizzate", f"{USCITA}/sparse/{k}", IMMAGINI) # For each photo COLMAP knows the estimated distortion (the k coefficient of the SIMPLE_RADIAL camera). It then computes where each pixel would have fallen with a perfect lens and rebuilds the image accordingly.
+# it corrects both the photos (undistorted) and the model (sparse). The model now has the pinhole type
+raddrizzato = pycolmap.Reconstruction(f"{USCITA}/raddrizzate/sparse") # COLMAP saves the models in a binary format, compact but unreadable without its library; these lines rewrite it as text
 raddrizzato.write_text(f"{USCITA}/raddrizzate/sparse")
 modelli[k].write_text(f"{USCITA}/sparse/{k}")
-# controllo finale
-# ci devono essere due telecamere, A e B, con focali simili ma non per forza identiche: stesso telefono, messa a fuoco forse un po' diversa;
-# il centro dovrebbe stare vicino al centro dell'immagine (circa metà larghezza e metà altezza). Se fosse molto spostato, la stima della telecamera sarebbe sospetta.
+# final check
+# there must be two cameras, A and B, with similar but not necessarily identical focal lengths: same phone, maybe slightly different focus;
+# the centre should be close to the image centre (about half width and half height). If it were far off, the camera estimate would be suspicious.
 print(f"4. raddrizzamento: {time.time() - inizio:.0f} s -> {USCITA}/raddrizzate/ (images/, sparse/ in testo)")
 for c in raddrizzato.cameras.values():
     print(f"   telecamera {c.camera_id}: {c.model.name} {c.width}x{c.height}, parametri {c.params.round(1)}")

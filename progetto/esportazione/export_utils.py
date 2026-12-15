@@ -1,43 +1,43 @@
 """
-export_utils.py - le gaussiane dell'avatar HUGS in una posa, salvate in un .npz (ambiente hugs).
+export_utils.py - the Gaussians of the HUGS avatar in a pose, saved in a .npz (hugs environment).
 
-Dentro HUGS gaussiane e pose sono tensori PyTorch sulla GPU, raccolti in dizionari. Queste funzioni chiedono a HUGS
-la persona in una posa SMPL e la convertono in normali array numpy, un array con nome per campo (human_xyz,
-human_opacity, ...): cosi' il nostro codice nell'ambiente cv (render_gsplat.py) le legge senza sapere niente di HUGS.
-Le usa progetto/trasporto/veste.py, una volta per ogni posa della sequenza.
+Inside HUGS Gaussians and poses are PyTorch tensors on the GPU, collected in dictionaries. These functions ask HUGS
+for the person in an SMPL pose and convert it into plain numpy arrays, one named array per field (human_xyz,
+human_opacity, ...): this way our code in the cv environment (render_gsplat.py) reads them without knowing anything about HUGS.
+Used by progetto/trasporto/veste.py, once for every pose of the sequence.
 
-Funzioni:
-    _human          la persona nella posa SMPL data (skinning di HUGS)
-    _put_gaussians  mette un gruppo di gaussiane in un dizionario, con un prefisso ('human')
-    _np             tensore -> array numpy
+Functions:
+    _human          the person in the given SMPL pose (HUGS skinning)
+    _put_gaussians  puts a group of Gaussians in a dictionary, with a prefix ('human')
+    _np             tensor -> numpy array
 """
 import numpy as np
 import torch
 
 
 def _np(v):
-    """Qualsiasi valore -> array numpy. Un tensore si stacca dal grafo dei gradienti, diventa float a 32 bit e si
-    copia dalla GPU alla memoria normale; solo allora puo' diventare un array numpy."""
+    """Any value -> numpy array. A tensor is detached from the gradient graph, becomes 32-bit float and is
+    copied from the GPU to normal memory; only then can it become a numpy array."""
     if torch.is_tensor(v):
         return v.detach().float().cpu().numpy()
     return np.array(v)
 
 
 def _human(trainer, data):
-    """Le gaussiane della persona nella posa SMPL di `data`.
+    """The Gaussians of the person in the SMPL pose of `data`.
 
-    Il modello della persona tiene le gaussiane canoniche, triplane + MLP e i pesi dello skinning. forward() calcola
-    gli attributi delle gaussiane canoniche e le porta nella posa data con il linear blend skinning (ogni gaussiana
-    segue le articolazioni secondo i suoi pesi). Parametri SMPL:
-        global_orient  rotazione di tutto il corpo (articolazione radice)
-        body_pose      rotazioni delle altre 23 articolazioni (theta)
-        betas          forma del corpo (beta)
-        transl         dove sta il corpo nel mondo
-        smpl_scale     scala del corpo (1 per noi: la scena e' in metri come SMPL); [None] aggiunge la dimensione del lotto
-    Gli ultimi tre argomenti vogliono dire "non stiamo addestrando": nessun indice di fotogramma (la posa la passiamo
-    noi) e nessuna trasformazione esterna in piu'. `trainer` basta che abbia `human_gs` (il modello della persona).
-    Nota: lo skinning fa la media di rotazioni, quindi i quaternioni della persona escono con norma < 1
-    (vedi covariances in progetto/comune/render_gsplat.py).
+    The person model holds the canonical Gaussians, triplane + MLP and the skinning weights. forward() computes
+    the attributes of the canonical Gaussians and brings them to the given pose with linear blend skinning (each Gaussian
+    follows the joints according to its weights). SMPL parameters:
+        global_orient  rotation of the whole body (root joint)
+        body_pose      rotations of the other 23 joints (theta)
+        betas          body shape (beta)
+        transl         where the body is in the world
+        smpl_scale     body scale (1 for us: the scene is in metres like SMPL); [None] adds the batch dimension
+    The last three arguments mean "we are not training": no frame index (we pass the pose
+    ourselves) and no extra external transformation. `trainer` only needs to have `human_gs` (the person model).
+    Note: skinning averages rotations, so the quaternions of the person come out with norm < 1
+    (see covariances in progetto/comune/render_gsplat.py).
     """
     return trainer.human_gs.forward(
         global_orient=data['global_orient'], body_pose=data['body_pose'],
@@ -48,15 +48,15 @@ def _human(trainer, data):
 
 
 def _put_gaussians(out, name, g, base_color_only=False):
-    """Mette il gruppo di gaussiane `g` (dizionario restituito da HUGS) nel dizionario `out`, con il prefisso `name`.
+    """Puts the group of Gaussians `g` (dictionary returned by HUGS) in the dictionary `out`, with the prefix `name`.
 
-    Geometria, una riga per gaussiana (valori gia' "attivati" da HUGS):
-        xyz      (N,3)  centro mu
-        scales   (N,3)  dimensioni lungo i tre assi (valori veri, non in log; possono essere negative: contano al quadrato)
-        rotq     (N,4)  rotazione come quaternione (w, x, y, z)
-        opacity  (N,1)  opacita' in [0,1] (sigmoide gia' applicata)
-    Colori: coefficienti delle armoniche sferiche, (N,K,3). Con base_color_only=True si tiene solo il primo (grado 0,
-    il colore base, uguale da ogni direzione): l'avatar di HUGS si disegna comunque con il grado 0.
+    Geometry, one row per Gaussian (values already "activated" by HUGS):
+        xyz      (N,3)  centre mu
+        scales   (N,3)  size along the three axes (true values, not in log; they can be negative: they count squared)
+        rotq     (N,4)  rotation as a quaternion (w, x, y, z)
+        opacity  (N,1)  opacity in [0,1] (sigmoid already applied)
+    Colours: spherical harmonics coefficients, (N,K,3). With base_color_only=True only the first one is kept (degree 0,
+    the base colour, the same from every direction): the HUGS avatar is drawn with degree 0 anyway.
     """
     for k in ['xyz', 'scales', 'rotq', 'opacity']:
         out[f'{name}_{k}'] = _np(g[k])

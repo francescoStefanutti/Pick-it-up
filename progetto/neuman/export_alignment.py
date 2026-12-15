@@ -5,12 +5,12 @@
 '''
 Alignment the estimated SMPL mesh(ROMP) to the reconstructed sparse scene(COLMAP).
 
-Copia modificata dal nostro gruppo (progetto/neuman/export_alignment.py), da mettere al posto di
-/neuman/preprocess/export_alignment.py nel container. Differenze dall'originale (vedi export_alignment.diff):
-1. pavimento: l'originale prende il piano con piu' punti, che nella scena stanza e' una parete. Qui si
-   estraggono piu' piani e si sceglie il piu' basso tra quelli orizzontali (trova_pavimento);
-2. piu' persone in un fotogramma: l'originale si ferma; qui si tiene quella con piu' articolazioni 2D
-   dentro la maschera di Detectron2 (scegli_persona).
+Copy modified by our group (progetto/neuman/export_alignment.py), to be put in place of
+/neuman/preprocess/export_alignment.py in the container. Differences from the original (see export_alignment.diff):
+1. floor: the original takes the plane with the most points, which in the stanza scene is a wall. Here
+   several planes are extracted and the lowest of the horizontal ones is chosen (trova_pavimento);
+2. several people in a frame: the original stops; here we keep the one with the most 2D joints
+   inside the Detectron2 mask (scegli_persona).
 '''
 import sys
 sys.path.append('..')
@@ -74,8 +74,8 @@ def dump_romp_estimates(romp_output_dir, dump_path, scene=None):
 
 
 def scegli_persona(risultati, romp_output_dir, file):
-    """Una sola persona per fotogramma: se ROMP ne trova piu' di una, quella con piu' articolazioni 2D
-    (pj2d_org, in pixel) dentro la maschera di Detectron2 (output/segmentations, 0 = persona)."""
+    """A single person per frame: if ROMP finds more than one, the one with the most 2D joints
+    (pj2d_org, in pixels) inside the Detectron2 mask (output/segmentations, 0 = person)."""
     if len(risultati) == 1:
         return risultati[0]
     nome = file.split('_')[-2] + '.png'                       # '..._images_00077_png.npz' -> '00077.png'
@@ -92,11 +92,11 @@ def scegli_persona(risultati, romp_output_dir, file):
 
 
 def trova_pavimento(scene, pcd, n_piani=12, max_gradi=15, min_punti=40):
-    """Piano del pavimento: il piu' basso tra i piani orizzontali trovati da RANSAC.
-    Si estraggono n_piani piani uno dopo l'altro (stessa chiamata dell'originale, togliendo ogni volta i punti
-    del piano trovato); orizzontale = normale entro max_gradi dal "giu'", cioe' dalla direzione verso il basso
-    delle immagini media su tutte le telecamere (telefono tenuto dritto); piu' basso = quota mediana dei suoi
-    punti lungo il giu' piu' grande. Cosi' non si prende ne' una parete ne' il piano del tavolo."""
+    """Floor plane: the lowest of the horizontal planes found by RANSAC.
+    n_piani planes are extracted one after the other (same call as the original, removing each time the points
+    of the plane found); horizontal = normal within max_gradi of "down", i.e. the downward direction
+    of the images averaged over all the cameras (phone held upright); lowest = largest median height of its
+    points along down. This way neither a wall nor the table plane is taken."""
     giu = np.mean([cap.cam_pose.camera_to_world[:3, :3] @ np.array([0, 1, 0]) for cap in scene.captures], axis=0)
     giu /= np.linalg.norm(giu)
     punti = np.asarray(pcd.points)
@@ -211,7 +211,7 @@ def main(opt):
     pcd.points = o3d.utility.Vector3dVector(scene.point_cloud[:, :3])
     pcd.colors = o3d.utility.Vector3dVector(scene.point_cloud[:, 3:] / 255)
 
-    plane_model = trova_pavimento(scene, pcd)       # originale: plane_model, inliers = pcd.segment_plane(0.02, 3, 1000)
+    plane_model = trova_pavimento(scene, pcd)       # original: plane_model, inliers = pcd.segment_plane(0.02, 3, 1000)
     pcd.points = o3d.utility.Vector3dVector(scene.point_cloud[:, :3])
     pcd.colors = o3d.utility.Vector3dVector(scene.point_cloud[:, 3:] / 255)
     inliers = np.abs(np.sum(np.multiply(scene.point_cloud[:, :3], plane_model[:3]), axis=1) + plane_model[3]) < 0.02

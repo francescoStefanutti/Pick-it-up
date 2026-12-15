@@ -1,9 +1,9 @@
 """
-confronta_avatar.py - immagine di confronto tra due avatar della persona sugli stessi fotogrammi di addestramento:
-foto | avatar A | avatar B, con la posa ottimizzata sul fotogramma. Le immagini vengono da controlla_addestramento.py
-lanciato con SALVA=CARTELLA e NOME=A, poi NOME=B (file foto_NNNNN.png, A_NNNNN.png, B_NNNNN.png). Solo CPU.
+confronta_avatar.py - comparison image between two avatars of the person on the same training frames:
+photo | avatar A | avatar B, with the pose optimized on the frame. The images come from controlla_addestramento.py
+run with SALVA=CARTELLA and NOME=A, then NOME=B (files foto_NNNNN.png, A_NNNNN.png, B_NNNNN.png). CPU only.
 
-Uso (ambiente cv: serve imageio, che in hugs non c'e'; dalla cartella ml-hugs):
+Usage (cv environment: needs imageio, which is not in hugs; from the ml-hugs folder):
     CARTELLA=output/progetto/persona/confronto A=10000 B=512 python -m progetto.persona.confronta_avatar
 """
 import glob
