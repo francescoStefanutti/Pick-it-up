@@ -1,8 +1,7 @@
 # Stato del progetto (9 dicembre 2026)
 
 Documento per **Ludovica**: cosa è stato fatto, come gira la catena, cosa manca e dove prendere i
-dati. Per i dettagli: `CONTESTO.md` (contesto completo, scritto per il computer di Francesco: WSL, CUDA 11.7, percorsi
-suoi) e `NOTE.md` (diario giorno per giorno, la voce più recente è in fondo).
+dati. Per i dettagli: `NOTE.md` (diario giorno per giorno, la voce più recente è in fondo).
 
 ## In una riga
 
@@ -13,12 +12,9 @@ sui tre oggetti. Mancano la **valutazione della rimozione** (PSNR/SSIM/LPIPS) e,
 
 ## Regole del gruppo
 
-- Rispondere **in italiano**; prima di modificare un file o installare qualcosa, spiegare in due righe cosa e perché
-  e chiedere conferma (all'esame dobbiamo saper spiegare ogni riga).
 - **Mai committare** dati, modelli, `.npz`, `.npy`, `.pth`, video, né file di SMPL/AMASS (licenze). Sono in
   `.gitignore`: non forzarli.
-- **Nei commit e nelle PR niente righe `Co-Authored-By`**: il repository deve risultare solo del gruppo.
-- Script in italiano (docstring, commenti, variabili, messaggi); si lanciano dalla cartella principale con
+- Nomi di variabili e messaggi degli script in italiano, commenti e docstring in inglese; si lanciano dalla cartella principale con
   `python -m progetto.<cartella>.<script>`; import tra cartelle tipo `from progetto.comune.render_gsplat import render`.
 - Ludovica lavora sul branch **`ludovica-selezione`**, nella cartella `progetto/selezione/`. Non toccare il codice
   di HUGS (`hugs/`, `scripts/`), `progetto/vm/` né gli script di Francesco senza chiedere; si unisce con una PR verso

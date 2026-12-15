@@ -8,11 +8,11 @@ Final project for the Computer Vision course (Master's degree), by a team of two
 
 From phone videos we reconstruct a room — a table with three objects — with 3D Gaussian Splatting.
 The user clicks an object in a frame; the object is selected in 3D, measured, removed from the table (the table is
-filled in from a second video of the empty table), and a human avatar walks to the table, grasps it and lifts it.
+filled in from a second video of the empty table), and a human avatar reaches over the table, grasps it and lifts it.
 
 The avatar comes from [HUGS: Human Gaussian Splats](https://github.com/apple/ml-hugs) (Apple, CVPR 2024),
 used almost unchanged. This repository starts from a copy of `apple/ml-hugs`; our code lives in `progetto/`
-(folder names, comments and notes are in Italian). The original HUGS README is kept in [README_HUGS.md](README_HUGS.md).
+(comments and docstrings are in English; file, variable and folder names, printed messages and notes are in Italian). The original HUGS README is kept in [README_HUGS.md](README_HUGS.md).
 
 ## Data
 
@@ -46,8 +46,8 @@ The core of the project is the vision part:
 2. **Localization** — table plane with RANSAC, PCA on the cleaned selection: center, size, main axis, grasp point.
 3. **Removal and filling** — the object's Gaussians (plus a small margin) are deleted; the table patch underneath,
    never seen in A, is replaced by the Gaussians of the empty-table scene B in the same place.
-4. **Evaluation** — IoU of the selection on held-out views, position and size errors against tape measurements,
-   image quality of the table after removal.
+4. **Evaluation** — IoU of the selection on held-out views, position and size errors against tape measurements;
+   the filled table is evaluated qualitatively, from several views.
 
 Smaller parts: the avatar is placed in front of the object, the arm reaches the grasp point with inverse kinematics
 (Adam on the SMPL joint rotations), and the object follows the hand
@@ -99,8 +99,7 @@ progetto/
   neuman/             NeuMan preprocessing (Dockerfile and fixes) and conversion to the HUGS format
   vm/                 scripts for the cloud GPU (T4) used for COLMAP, scene training, NeuMan and HUGS
 hugs/ scripts/ cfg_files/ submodules/ main.py
-                      HUGS by Apple, with small fixes listed in CONTESTO.md
-CONTESTO.md           project context, environments and conventions (Italian)
+                      HUGS by Apple, with small fixes listed in NOTE.md
 NOTE.md               development log, one entry per task (Italian)
 README_HUGS.md        original HUGS README
 ```
@@ -157,7 +156,8 @@ python -m progetto.selezione.valutazione data/stanza2/maschere/<object> export/s
 - [x] Joint COLMAP of A and B, metric reference, dense depth, Gaussian scenes of A and B
 - [x] 3D selection with three voting methods, evaluated on three objects
 - [x] Localization, removal and filling, avatar IK and transport, final video
-- [ ] Image-quality evaluation of the table after removal (PSNR / SSIM / LPIPS against the empty-table video)
+- [x] Filling of the table evaluated qualitatively (a quantitative PSNR / SSIM / LPIPS comparison against the
+      empty-table video is left as future work)
 - [x] Avatar from our own video C (white halos from the background removed; the pretrained HUGS avatar `citron` can
       still be used with `MODELLO=output/pretrained_models/citron TOGLI_ALONI=0`)
 
